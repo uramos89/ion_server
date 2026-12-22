@@ -1,0 +1,26 @@
+{
+  "sprint": 17,
+  "status": "DONE",
+  "sprint_goal": "Complete US-120 production-ready: TLS on the backend + JWKS cache with TTL + kid-matching for OIDC RS256",
+  "sprint_outcome": "S17-001 DONE: serve.RunTLS + --tls-cert/--tls-key/--jwks-url in cmd/backend/main.go. S17-002 DONE: JWKSCache (sync.Mutex + map[kid] + TTL 5min) + FetchJWKSByKid + jwtKid() + getJWKSKey() lazy-init in the backend. go build OK, go test ./control-plane/backend/... PASS (1.686s).",
+  "stories": [
+    {
+      "id": "S17-001",
+      "title": "US-120-a: TLS on the control-plane backend",
+      "status": "DONE",
+      "story_points": 2,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-02. serve.RunTLS() in internal/serve/serve.go (mirror of Run with ListenAndServeTLS + graceful shutdown). cmd/backend/main.go: flags --tls-cert/--tls-key (or env ION_BACKEND_TLS_CERT/KEY). srv.ListenAndServeTLS when cert+key are present. log 'transport=tls' vs 'plain'.",
+      "priority": "MUST"
+    },
+    {
+      "id": "S17-002",
+      "title": "US-120-b: JWKS cache with 5-min TTL + kid-matching for OIDC RS256",
+      "status": "DONE",
+      "story_points": 3,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-02. JWKSCache in auth.go: sync.Mutex + map[kid]jwksEntry + TTL 5min (configurable). FetchJWKSByKid with kid-matching (RFC 7517 kid field). jwtKid() helper to extract the kid from the JWT header without verifying the signature. Backend.getJWKSKey() lazy-inits the cache + delegates. Flag --jwks-url (env ION_BACKEND_JWKS_URL) in main.go. 6 new tests in auth_cache_test.go: jwtKid, FetchJWKSByKid, FetchJWKSByKidNotFound, JWKSCacheGet (hit), JWKSCacheTTLExpiry. crypto/rsa added to imports of backend.go.",
+      "priority": "MUST"
+    }
+  ]
+}

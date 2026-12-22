@@ -1,0 +1,25 @@
+# test_strategy.yaml — ISO 25010 + ERS acceptance criteria (C1-C7)
+levels:
+  unit: "per component, on every PR"
+  correctness: "litmus x86-TSO + coherence stress; BLOCKING GATE for dsm/ and vcpu/"
+  performance: "physical lab with real RDMA; nightly/release-candidate"
+  chaos: "fault injection / node failure; release-candidate"
+  e2e: "ERS criteria C1-C7; release-candidate"
+acceptance_criteria_mapping:   # see docs/development/13_Test_and_Acceptance_Plan.md
+  C1: "aggregated guest (nproc/free) over >=2 nodes"
+  C2: "multi-node monolithic application"
+  C3: "coherence under concurrency (GATE)"
+  C4: "overhead vs bare-metal for the target workload (RNF-02)"
+  C5: "locality rate above threshold (RNF-03)"
+  C6: "survival of node failure (RF-17)"
+  C7: "end-to-end operation from the console"
+invariants:
+  INV-1: "killing the control plane does not affect the guest"
+  INV-2: "a failed agent only degrades its observability"
+  INV-3: "dataplane/ does not depend on code/control-plane/ (static analysis)"
+iso25010_quality_attributes:
+  performance_efficiency: "remote page latency p99 (RNF-01); overhead vs bare-metal (RNF-02)"
+  reliability: "aggregated MTBF; survival of node failure (C6)"
+  security: "inter-node encryption (RF-19); RBAC/TLS/console audit (RF-27)"
+  maintainability: "test coverage; maintainable clean-room (ADR-002)"
+  functional_suitability: "correct aggregated presentation (C1/C2)"

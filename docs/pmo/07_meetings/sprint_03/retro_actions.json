@@ -1,0 +1,35 @@
+{
+  "sprint": 3,
+  "date": "2026-06-29",
+  "status": "DONE (closed)",
+  "summary": "Sprint 3 (control-plane PoC) closed. Committed 13 SP (US-090/100/021) and delivered that plus stretch (US-091, US-120 RBAC slice, US-110 console) and the run-poc.sh launcher, all DONE with -race green. The P8 code-review gate was closed by a MoE AUDIT (6 experts + adversarial verification, workflow wlg2x46ee) authorized by the PO in place of human review; 5 real must-fix items were corrected. The product's critical path (kernel datapath) and the viability number (cable) remain outside the AI scope.",
+  "completed": ["US-090", "US-100", "US-021", "US-091", "US-110", "US-120 (RBAC slice)"],
+  "what_went_well": [
+    "Very high AI throughput: full control plane hardened in one sprint.",
+    "The MoE audit replaced the human bottleneck (P8) and found a real XSS before closing.",
+    "End-to-end demo on 2 real nodes + one-command launcher."
+  ],
+  "what_to_improve": [
+    "Over-commitment: ~31 SP delivered against 13 committed (accumulated stretch without re-planning the commitment).",
+    "Test-after (P3 test-first not respected): tests were added after the code / after the audit.",
+    "Formal plan.md/tasks.md are missing for the Sprint 3 stories (SDD debt)."
+  ],
+  "process_deviations": [
+    "P8 (human code review) replaced by an AI MoE audit, EXPLICITLY AUTHORIZED by the PO. To be honest: it is NOT human review; the underlying security truths (TLS/OIDC) remain as debt of US-120.",
+    "Sprint over-commitment (stretch ~18 SP over 13) without formally re-committing.",
+    "Absence of plan.md/tasks.md per story (P4 covers the WHAT via an ACCEPTED spec; the documented HOW is missing)."
+  ],
+  "metrics": {
+    "committed_sp": 13,
+    "completed_sp": 31,
+    "predictability_committed": 1.0,
+    "note": "completed includes 18 SP of stretch (US-091/US-120-slice/US-110). Atypical velocity due to AI work; the real constraint is the human critical path (kernel) + hardware (cable), not throughput."
+  },
+  "p8_gate": "CLOSED by MoE audit 2026-06-28 (doc 22). US-090/100/021/091/110 DONE; US-120 slice DONE.",
+  "actions": [
+    {"id": "ACT-S3-01", "description": "Write retroactive plan.md/tasks.md for the Sprint 3 stories (regularize the HOW under SDD)", "assigned_to": "AI", "status": "PENDING"},
+    {"id": "ACT-S3-02", "description": "The PRODUCT's critical path is HUMAN: EPT hooks in kernel (US-010), aggregated vCPU (US-030), boot (US-050/051). Plan with kernel engineering.", "assigned_to": "Kernel engineer (HUMAN)", "status": "PENDING"},
+    {"id": "ACT-S3-03", "description": "Close US-120 completely (OIDC RS256/JWKS + TLS) once an IdP and certificates are available", "assigned_to": "PO + security (HUMAN)", "status": "PENDING"},
+    {"id": "ACT-S2-01", "description": "(carried over) Measure RNF-01 over cable to close Gate 0 with a real number", "assigned_to": "SRE/architect", "status": "PENDING"}
+  ]
+}

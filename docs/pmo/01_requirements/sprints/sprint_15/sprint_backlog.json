@@ -1,0 +1,35 @@
+{
+  "sprint": 15,
+  "status": "DONE",
+  "sprint_goal": "ION cluster observability: TCP transport metrics + Prometheus/OTel endpoint + basic alerts",
+  "sprint_outcome": "S15-001 DONE: 6 atomic counters in transport.TCP (msgsSent/Recv, bytesSent/Recv, latencyNsTotal/Count). S15-002 DONE: 6 new Prometheus series in dsm-exporter (ion_transport_msgs/bytes/latency_*). S15-003 DONE: 5 rules in deploy/observability/alerts.yml (IonNodeDown/DSMThrashing/TransportHighLatency/TransportErrors/NodeHighFailureRisk). go test all PASS.",
+  "stories": [
+    {
+      "id": "S15-001",
+      "title": "US-022: ion_transport_* transport metrics",
+      "status": "DONE",
+      "story_points": 3,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-01. transport.TCP: 6 new atomics (msgsSent, bytesSent, msgsRecv, bytesRecv, latencyNsTotal, latencyCount). Send() increments msgsSent/bytesSent/latency on successful exit. handleConn() increments msgsRecv/bytesRecv on receive. TCPMetrics exposes the 8 fields. Frame size = hdrLen+bodyFixed+len(Data) = 4+29+|Data|.",
+      "priority": "SHOULD"
+    },
+    {
+      "id": "S15-002",
+      "title": "US-101: Prometheus /metrics endpoint + OTel for the ION agent",
+      "status": "DONE",
+      "story_points": 3,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-01. DSMStats extended with 6 fields from US-022. Render() emits 6 new series: ion_transport_msgs_sent_total, ion_transport_bytes_sent_total, ion_transport_msgs_recv_total, ion_transport_bytes_recv_total, ion_transport_latency_ns_total, ion_transport_latency_count. The agent's /metrics already uses Render() via dsmexporter. Prometheus contract fixed; real values will appear when agent+datapath are integrated at Gate 0+.",
+      "priority": "SHOULD"
+    },
+    {
+      "id": "S15-003",
+      "title": "US-102: Basic alerting engine",
+      "status": "DONE",
+      "story_points": 3,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-01. File: code/deploy/observability/alerts.yml. 5 rules: IonNodeDown (ion_control_plane_up==0 for >30s, critical), IonDSMThrashing (invalidations_total rate >1000/s 1m, warning), IonTransportHighLatency (latency_ns_total/count >10ms 2m, warning), IonTransportErrors (retransmits_total rate >10/s 1m, warning), IonNodeHighFailureRisk (failure_risk >0.7 5m, warning).",
+      "priority": "SHOULD"
+    }
+  ]
+}

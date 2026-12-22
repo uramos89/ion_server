@@ -1,0 +1,17 @@
+{
+  "sprint": 19,
+  "status": "DONE",
+  "sprint_goal": "US-062: Unified network — vhost-user backend that connects the guest's virtio-net to the owner node's TAP",
+  "sprint_outcome": "S19-001 DONE: dataplane/io/vhostuser (protocol.go + server.go + tap.go): newstyle vhost-user backend with feature negotiation, SET_MEM_TABLE with mmap SCM_RIGHTS, vring setup (NUM/ADDR/BASE/KICK/CALL/ENABLE), RX/TX data loop (TAP↔vring). cmd/ion-net/main.go: standalone daemon. ion-net replaces the simple tap in ion-vm. go build OK.",
+  "stories": [
+    {
+      "id": "S19-001",
+      "title": "US-062: vhost-user backend — unified network virtio-net ↔ owner node TAP",
+      "status": "DONE",
+      "story_points": 8,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-02. dataplane/io/vhostuser/protocol.go: MsgXxx constants, features bitmask, wire-format types. server.go: Server (Unix socket), handleConn() → dispatch() loop, SET_MEM_TABLE with mmap(SCM_RIGHTS) of 8 regions, complete vring setup (NUM/ADDR/BASE/KICK/CALL/ENABLE), dataLoop() with txLoop()+rxLoop() in goroutines. tap.go: OpenTAP (TUNSETIFF+TUNSETVNETHDRSZ), SetTAPUp (SIOCSIFFLAGS). cmd/ion-net/main.go: daemon. QEMU connects with -netdev type=vhost-user,chardev=socket,path=/run/ion-net.sock. go build OK.",
+      "priority": "SHOULD"
+    }
+  ]
+}

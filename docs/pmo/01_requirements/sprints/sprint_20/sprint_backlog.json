@@ -1,0 +1,22 @@
+{
+  "sprint": 20,
+  "goal": "US-071: adaptive page-placement ML with heuristic fallback",
+  "start": "2026-07-02",
+  "end": "2026-07-02",
+  "items": [
+    {
+      "id": "S20-001",
+      "us": "US-071",
+      "title": "Placer interface + MLScheduler EWMA in the locality package",
+      "sp": 13,
+      "priority": "COULD",
+      "status": "DONE",
+      "files": [
+        "code/dataplane/dsm/locality/mlplacement.go",
+        "code/dataplane/dsm/locality/mlplacement_test.go",
+        "code/dataplane/dsm/dsm.go"
+      ],
+      "notes": "Placer interface implemented by Scheduler and MLScheduler. Lazy EWMA: w_t = alpha + pow(1-alpha, t-lastStep)*w. Fallback when hits<minHits or conf<minConf. Wired via NewML(0.2, 0.25, 16, New(16, 0.6)). 10/10 tests PASS. Full suite PASS with no regressions."
+    }
+  ]
+}

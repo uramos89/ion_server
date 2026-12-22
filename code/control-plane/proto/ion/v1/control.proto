@@ -1,0 +1,72 @@
+// ion/v1/control.proto — contrato del plano de control de ION Server (RF-28)
+// Fuente de verdad de la API. Genera stubs Go (backend/agente) y TS (consola).
+// Ver docs/pmo/specs/ y docs/development/12_API_and_Telemetry_Contracts.md
+syntax = "proto3";
+package ion.v1;
+
+option go_package = "github.com/uramos89/ion_server/code/control-plane/proto/ion/v1;ionv1";
+
+// ===== Servicio de control de nodos (backend -> agente) =====
+service NodeAgent {
+  rpc GetInventory(NodeRef) returns (NodeInventory);          // RF-22
+  rpc DrainNode(DrainRequest) returns (OpStatus);             // RF-16/RF-17
+  rpc EvictNode(NodeRef) returns (OpStatus);                  // RF-17
+  rpc SetRole(SetRoleRequest) returns (OpStatus);             // primario/worker/spare
+  rpc StreamHealth(NodeRef) returns (stream HealthSample);    // RF-25
+}
+
+// ===== Servicio de ciclo de vida del clúster/huésped (backend) =====
+service Cluster {
+  rpc ComposeMachine(Composition) returns (MachineRef);      // RF-13/RF-22
+  rpc StartGuest(MachineRef) returns (OpStatus);             // RF-23
+  rpc StopGuest(MachineRef) returns (OpStatus);              // RF-23
+  rpc RebootGuest(MachineRef) returns (OpStatus);            // RF-23
+  rpc GetAggregateView(MachineRef) returns (AggregateView);  // RF-21
+}
+
+message NodeRef { string node_id = 1; }
+
+message NodeInventory {            // RF-22
+  string node_id = 1;
+  string cpu_model = 2;
+  uint32 cores = 3;
+  uint64 ram_bytes = 4;
+  string nic = 5;
+  bool   virt_ext = 6;            // VT-x/EPT presente
+  string agent_version = 7;
+  string state = 8;              // discovered|registered|active|draining|spare|evicted|failed
+}
+
+message NodeContribution {
+  string node_id = 1;
+  uint32 vcpus = 2;
+  uint64 ram_bytes = 3;
+  string role = 4;              // primary|worker|spare
+}
+
+message Composition {             // RF-13/RF-30
+  repeated NodeContribution nodes = 1;
+  string profile = 2;            // plantilla reutilizable (RF-30)
+}
+
+message AggregateView {           // RF-21
+  uint32 total_vcpus = 1;
+  uint64 ram_total = 2;
+  uint64 ram_used = 3;
+  uint64 ram_free = 4;
+  repeated NodeContribution per_node = 5;
+  double locality_hit_rate = 6;  // RF-24
+}
+
+message DrainRequest { string node_id = 1; bool to_spare = 2; }
+message SetRoleRequest { string node_id = 1; string role = 2; }
+message MachineRef { string machine_id = 1; }
+message OpStatus { bool ok = 1; string message = 2; string audit_id = 3; } // RF-27
+
+message HealthSample {            // RF-25
+  string node_id = 1;
+  double ecc_ce_rate = 2;        // errores corregibles/seg (MCE/EDAC)
+  double temperature_c = 3;
+  double failure_risk = 4;       // salida del predictor [0..1]
+  double warning_window_s = 5;
+}

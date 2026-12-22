@@ -1,0 +1,22 @@
+# coding_standards.yaml — aligned with constitution.md (Library-First, CLI, Test-First)
+general:
+  comment_language: en        # docs and comments in English
+  identifier_language: en     # identifiers and commits in technical English
+  every_feature_is_a_library: true     # P1
+  every_library_exposes_cli_or_api: true  # P2
+  tests_precede_implementation: true   # P3
+by_stack:
+  dataplane_c_kernel:
+    target: "pinned LTS kernel (code/tools/versions.env); TDP MMU"
+    style: "Linux kernel coding style (scripts/checkpatch.pl)"
+    forbidden: "copying GiantVM code (clean-room, ADR-002)"
+    correctness: "x86-TSO litmus tests are mandatory for changes in dsm/ or vcpu/"
+  dataplane_qemu:
+    style: "versioned patch overlay against the upstream QEMU tag"
+  control_plane_go:
+    style: "gofmt + go vet + golangci-lint; static binaries (CGO_ENABLED=0 except for RDMA verbs)"
+    api: "protobuf as the single contract (buf lint/breaking)"
+  console_ts:
+    style: "eslint + prettier; types generated from proto"
+dependency_rule:
+  - "dataplane/ does NOT import code/control-plane/ (verified in CI; guarantees INV-1)"

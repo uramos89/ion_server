@@ -1,0 +1,27 @@
+# runbook.yaml — ION Server (Phase 0; to be expanded per phase)
+# In Phase 0 operations are laboratory (spike) operations, not production.
+phase: "Phase 0 — De-risk"
+environments:
+  lab:
+    description: "2-4 homogeneous x86-64 VT-x/EPT nodes + dedicated InfiniBand + segregated management network (US-003)."
+    bring_up:
+      - "Verify VT-x/EPT (cpuid) and homogeneous RDMA NICs (ibstat / ethtool -T)"
+      - "Bring up the InfiniBand fabric and confirm connectivity (ibping)"
+      - "Connect the CI runner to the lab"
+playbooks:
+  spike_run:
+    goal: "Run the DSM spike and produce the go/no-go report (US-001)."
+    steps:
+      - "Deploy the spike harness on 2 nodes"
+      - "Run the coherence suite (litmus x86-TSO) — must remain green"
+      - "Run synthetic load and record p50/p99 latency and local/remote rate"
+      - "Generate the report vs RNF-01 and C3-subset"
+  incident_clock_unstable:
+    symptom: "dmesg shows 'clocksource tsc unstable' or false soft-lockup/RCU stall in the guest"
+    likely_cause: "Clock divergence between nodes (RF-12) — see docs/architecture/03 §A"
+    action:
+      - "Check the offset/scaling of the anchored master TSC and the propagation of kvmclock"
+      - "Review PTP status (ptp4l/phc2sys) on the fabric"
+escalation:
+  - "Incorrect coherence in the spike -> stop and escalate to the senior kernel engineer (potential no-go gate)"
+notes: "Production runbooks (deployment, hot-swap, draining) will be written when entering Phase 1 (RF-17)."

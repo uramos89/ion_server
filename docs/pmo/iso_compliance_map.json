@@ -1,0 +1,47 @@
+{
+  "9001": {
+    "clause": "8.3 Design and development",
+    "evidence": [
+      "Development process documented in docs/pmo/memory/constitution.md",
+      "spec.md as requirements record with status ACCEPTED + reviewer (P7)",
+      "definition_of_done.yaml requires a reviewed/approved design record"
+    ]
+  },
+  "25000": {
+    "model": "ISO/IEC 25010",
+    "evidence": [
+      "Measurable and agnostic success criteria in each spec.md (>=3)",
+      "test_strategy.yaml maps attributes: performance, reliability, security, maintainability",
+      "RNF-01/RNF-02/RNF-03 as quality metrics"
+    ]
+  },
+  "27001": {
+    "evidence": [
+      "Security controls in plan.md: inter-node encryption (RF-19), RBAC/TLS/audit (RF-27)",
+      "definition_of_done.yaml: iso27001_security_validation_passed",
+      "Management network segregated from the RDMA datapath (ADR-008)"
+    ]
+  },
+  "42001": {
+    "scope": "Phase 2 — locality ML and failure prediction",
+    "status": "PLANNED (Phase 2): the specs do NOT exist yet",
+    "evidence": [
+      "PLANNED: specs US-071 (locality ML) and US-081 (failure prediction) with risk governance, bias control, model metrics and deterministic fallback; they will be written when Phase 2 is committed and still do NOT exist in specs/",
+      "definition_of_done.yaml: iso42001_ai_governance_checked (Phase 2 gate)"
+    ]
+  },
+  "21500": {
+    "evidence": [
+      "release_plan.yaml covers scope, time, cost (token budget), quality, resources, risks",
+      "project_charter.md (integration and communications)",
+      "capacity_calendar.yaml (resources/time)"
+    ]
+  },
+  "29148": {
+    "evidence": [
+      "spec.md separates business requirements (BRS) from stakeholder (StRS) and technical requirements",
+      "Numbered and verifiable functional requirements (FR-XXX)",
+      "RF/RNF traceability of the ERS"
+    ]
+  }
+}

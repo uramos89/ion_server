@@ -1,0 +1,17 @@
+{
+  "sprint": 18,
+  "status": "DONE",
+  "sprint_goal": "US-061: Boot storage via the owner node — NBD server to serve the disk image",
+  "sprint_outcome": "S18-001 DONE: newstyle NBD server in dataplane/io/nbd/server.go (READ/WRITE/FLUSH/DISCONNECT, no external deps). cmd/ion-nbd/main.go to serve the image. ion-vm --nbd-addr to connect to NBD instead of local disk. go build OK, go test NBD PASS (2/2).",
+  "stories": [
+    {
+      "id": "S18-001",
+      "title": "US-061: NBD server — boot storage via the owner node",
+      "status": "DONE",
+      "story_points": 5,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-02. dataplane/io/nbd/server.go: NBD newstyle handshake server (NBDMAGIC+IHAVEOPT+NO_ZEROES), READ/WRITE/FLUSH/DISCONNECT commands, disk access serialized with sync.Mutex. cmd/ion-nbd/main.go: serves a local image via TCP :10809 or Unix socket, graceful shutdown. cmd/ion-vm/main.go: flag --nbd-addr=host:port|socket enables driver=nbd in QEMU instead of file=. Tests: TestNBDReadWrite (handshake+read+write), TestNBDHandshakeSize. Build OK.",
+      "priority": "SHOULD"
+    }
+  ]
+}

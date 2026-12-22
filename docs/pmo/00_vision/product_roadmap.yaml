@@ -1,0 +1,21 @@
+# product_roadmap.yaml — ION Server (gate-driven)
+roadmap:
+  - phase: "Phase 0 — De-risk"
+    horizon: "Sprints 1-2"
+    goal: "Validate the dominant risk (DSM) and freedom to operate before investing."
+    exit_gate: "Gate 0 (go/no-go): x86-TSO coherence + RNF-01 latency + freedom-to-operate opinion."
+    epics: [E0]
+  - phase: "PoC phase — Functional core (2-4 nodes)"
+    horizon: "Post-Gate 0"
+    goal: "An unmodified Linux guest sees the aggregate and runs a coherent multi-node application."
+    exit_gate: "C1, C2, C3 + INV-1/2/3."
+    epics: [E1, E2, E3, E4, E5, E7-heuristic, E8-hooks, E9, E10, E11-MVP, E12-console]
+  - phase: "Phase 1 — Performance and availability (4-8 nodes)"
+    goal: "Overhead for the target workload within RNF-02; locality rate above threshold; survival of node failure."
+    exit_gate: "C4, C5, C6."
+    epics: [E1-subpage, E6, E8-predictive, E12-inter-node]
+  - phase: "Phase 2 — Scale and product (8-16 nodes)"
+    goal: "Locality ML, replication/checkpoint, hot add/remove; product availability."
+    exit_gate: "RNF-04 target."
+    epics: [E7-ML, E8-replication, RF-16]
+principle: "No phase is firmly committed before passing the gate of the previous phase (constitution.md §2)."

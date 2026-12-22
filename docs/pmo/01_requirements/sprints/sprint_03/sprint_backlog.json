@@ -1,0 +1,166 @@
+{
+  "sprint": 3,
+  "type": "poc",
+  "status": "DONE (closed 2026-06-29; P8 via MoE audit, see doc 22 + retro)",
+  "start_date": "2026-07-13",
+  "end_date": "2026-07-17",
+  "date_note": "Opened 2026-06-28 (Gate 0 = conditional GO). Nominal window after Sprint 2 (2026-07-06..07-10); in continuous-delivery mode the AI work may move ahead, as in previous sprints.",
+  "sprint_goal": "PoC: regularize under the ACCEPTED spec and bring the already de-risked control plane (agent + exporter + transport) to DONE on 2 nodes. Closes ACT-03/P4.",
+  "capacity_sp": 13,
+  "committed_sp": 13,
+  "depends_on": "Gate 0 = conditional GO (Sprint 2). The latency viability (RNF-01 over cable) remains conditional (ACT-S2-01); this sprint does NOT depend on it.",
+  "progress_2026-06-28": {
+    "ai_tasks_done": "US-090-T1 (contract fix: default NIC ethernet, ADR-009), US-090-T2 (agent coverage 85.5% on Linux + -race), US-100-T1/T2 (ion_* exporter catalog + 100% coverage + -race), US-021-T1/T2 (tuned transport FR-003a + 90.5% coverage + -race). Green on real Linux (lab-node-0, go 1.24.4).",
+    "p8_review": "CLOSED by MoE audit 2026-06-28 (workflow wlg2x46ee; 6 experts + adversarial verification), authorized by the PO in place of human review. 5 real must-fix items corrected (console XSS, transport.peer panic, guard/retry tests, Render defensive copy, INV-1->INV-3) + should-fix items (SSE degradation, idempotent retry, mandatory JWT exp); 1 false positive discarded. Evidence: docs/development/22_Sprint3_MoE_P8_Audit.md. Result: US-090/100/021/091/110 DONE; US-120 RBAC slice DONE (OIDC/TLS pending); go test -race green; governance 22/22.",
+    "coverage": {"agent": "85.5% (Linux, -race)", "dsm-exporter": "100%", "transport": "90.5%"},
+    "demo_2nodos": "VERIFIED on real hardware: cmd/agent running on lab-node-0 (12c, 16GB) and lab-node-1 (6c, 7GB); both /v1/inventory with real HW discovered, /metrics with ion_* catalog, /healthz ok, nic='ethernet' (ADR-009 fix). Acceptance criteria of US-090/US-100 verified. Detail: docs/development/21_Sprint3_ControlPlane_2nodes.md."
+  },
+  "stories": [
+    {
+      "id": "US-090",
+      "title": "Per-node agent (Go): /metrics + gRPC lifecycle",
+      "epic": "E9 ControlPlane",
+      "user_story": "As a control plane I want a lightweight per-node agent that reports telemetry and executes commands (RF-28, RF-22).",
+      "acceptance_criteria": [
+        "Given a node with the agent, When the backend requests inventory or a lifecycle command, Then the agent responds via gRPC and exposes /metrics."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": ["US-004"],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "spec": "ACCEPTED 2026-06-28 (US-090)",
+      "technical_tasks": [
+        {"id": "US-090-T1", "desc": "Verify the agent's /metrics + inventory contract against the spec; fix: default NIC 'ethernet' (previously 'rdma') per ADR-009", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-090-T2", "desc": "Test coverage >=80% + go test -race green (agent: 85.5% on Linux)", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-090-T3", "desc": "DoD: human code review (P8, gate) + ISO 9001/25010 evidence + spec_fidelity -> DONE", "work_attribution": "HUMAN", "status": "PENDING"}
+      ],
+      "status_note": "Code implemented and -race green in main; this sprint takes it to DONE under the DoD."
+    },
+    {
+      "id": "US-100",
+      "title": "DSM metrics exporter (ion_* catalog)",
+      "epic": "E10 Observability",
+      "user_story": "As an operator I want first-class DSM observability (RF-24).",
+      "acceptance_criteria": [
+        "Given DSM traffic, When Prometheus is queried, Then the locality rate, the remote p99 latency and the ion_dsm_* catalog metrics exist."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": ["US-090"],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "spec": "ACCEPTED 2026-06-28 (US-100)",
+      "technical_tasks": [
+        {"id": "US-100-T1", "desc": "Verify the complete ion_* catalog vs RF-24 (local/remote rate, p99 latency, ion_dsm_*); covered by the exporter tests (100% coverage)", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-100-T2", "desc": "Exporter tests (zero state, values, /metrics) + -race (100% coverage)", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-100-T3", "desc": "DoD: human code review (P8) + ISO evidence + spec_fidelity -> DONE", "work_attribution": "HUMAN", "status": "PENDING"}
+      ],
+      "status_note": "ion_* catalog implemented and -race green in main; this sprint takes it to DONE under the DoD."
+    },
+    {
+      "id": "US-021",
+      "title": "Tuned TCP datapath transport (ADR-009; previously 'fallback TCP/Soft-RoCE')",
+      "epic": "E2 RDMA",
+      "user_story": "As the datapath I want a transport over conventional Ethernet, tuned and medium-agnostic (ADR-009/FR-003a), knowing that the RNF-01 figure is measured over cable.",
+      "acceptance_criteria": [
+        "Given the tuned TCP transport (US-001-T1), When the DSM uses it between 2 nodes, Then the coherence is correct (-race) and the same binary works over WiFi and cable without reconfiguration (FR-003a).",
+        "---",
+        "Given ADR-009, When the transport is documented, Then RDMA remains as a future contract absorbable by the same Transport interface."
+      ],
+      "priority": "MUST",
+      "story_points": 3,
+      "status": "IN_PROGRESS",
+      "dependencies": ["US-001-T1"],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": 3,
+      "spec": "ACCEPTED 2026-06-28 (US-021)",
+      "technical_tasks": [
+        {"id": "US-021-T1", "desc": "Confirm that the tuned TCP (US-001-T1) meets FR-003/FR-003a; Transport interface documented and RDMA as a future contract (transport 90.5% coverage + -race)", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-021-T2", "desc": "Transport tests (binary round-trip, concurrency, pool) + -race green (already covered in transport_test.go)", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-021-T3", "desc": "DoD: human code review (P8) + ISO evidence -> DONE. NOTE: the RNF-01 measurement over cable is NOT part of this story's DoD (it is ACT-S2-01).", "work_attribution": "HUMAN", "status": "PENDING"}
+      ],
+      "status_note": "Tuned TCP implemented in US-001-T1 (-race green). This sprint formalizes the story as DONE; the cable latency is ACT-S2-01 (outside its DoD)."
+    },
+    {
+      "id": "US-091",
+      "title": "Backend (Go): internal gRPC + REST/SSE gateway",
+      "epic": "E9 ControlPlane",
+      "user_story": "As a console I want a stable API toward the backend (RF-28).",
+      "acceptance_criteria": [
+        "Given the console, When it calls the REST/SSE API, Then the backend translates toward the agents and responds according to 12_Contratos_de_API.",
+        "---",
+        "Given an SSE client disconnects, When the request is cancelled, Then the outgoing calls to the agents are aborted (no goroutine leak)."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": ["US-090"],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "added_midsprint": "PO authorized adding US-091 to Sprint 3 (instruction 'sigue'); STRETCH +5 SP over the original 13 SP commitment (US-090/100/021).",
+      "spec": "ACCEPTED 2026-06-28 (US-091)",
+      "technical_tasks": [
+        {"id": "US-091-T1", "desc": "Backend coverage to >=80% (handleNodes, SSE events, lifecycle, set-role, error branches): 68.8% -> 91.3%", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-091-T2", "desc": "Hardening (adversarial review via workflow): propagate r.Context() to Aggregate (anti SSE leak), MaxBytesReader on POST, audit log cap, unified SSE Marshal error; fail-closed without token in cmd/backend (-insecure for dev)", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-091-T3", "desc": "DoD: human code review (P8, gate) + ISO evidence -> DONE", "work_attribution": "HUMAN", "status": "PENDING"}
+      ],
+      "status_note": "Backend implemented + hardened (91.3% coverage, -race green). Pending: human review (P8). Role-based RBAC was implemented in the US-120 slice (below)."
+    },
+    {
+      "id": "US-120",
+      "title": "OIDC + RBAC + TLS + audit logging (console) — role-based RBAC slice",
+      "epic": "E12 Security",
+      "user_story": "As an organization I want role-based authorization and auditing with the subject in the console (RF-27, ISO 27001).",
+      "acceptance_criteria": [
+        "Given a user with the viewer role, When they attempt a mutation (POST), Then it is rejected with 403; with operator/admin it is allowed (200).",
+        "---",
+        "Given an invalid/expired/badly signed JWT, When a protected endpoint is called, Then it is rejected with 401.",
+        "---",
+        "Given an operator performs a mutation, When /api/v1/audit is queried, Then the entry includes their authenticated subject."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": ["US-091"],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "added_midsprint": "PO commissioned the RBAC slice of the backend (chip task_496e671e); additional STRETCH for Sprint 3.",
+      "spec": "ACCEPTED partial 2026-06-28 (RBAC slice; real OIDC/TLS/durable audit pending)",
+      "technical_tasks": [
+        {"id": "US-120-T1", "desc": "Role-based RBAC via JWT HS256 (viewer/operator/admin); auth(scope): read >= viewer, mutation >= operator; subject in the audit log (auth.go + backend.go)", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-120-T2", "desc": "Authorization tests (viewer 403, operator 200, 401 rejections, JWT parsing) + fail-closed in cmd/backend (-jwt-secret); -race green, backend coverage 91.5%", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-120-T3", "desc": "PENDING (outside the slice): real OIDC (RS256+JWKS), TLS console<->backend, durable audit; human security review", "work_attribution": "HUMAN", "status": "PENDING"}
+      ],
+      "status_note": "RBAC slice delivered and verified. The rest of US-120 (OIDC/TLS/durable audit) is left to be planned as the full US-120."
+    },
+    {
+      "id": "US-110",
+      "title": "MVP console: unified resources + guest lifecycle",
+      "epic": "E11 Console",
+      "user_story": "As an operator I want to see unified resources and control the guest lifecycle from a web console, without a per-node CLI (RF-20/21/23).",
+      "acceptance_criteria": [
+        "Given the control plane is active, When I open the console, Then I see unified resources, nodes and live metrics (SSE) without a per-node CLI.",
+        "---",
+        "Given RBAC is active, When I operate without a token or with the viewer role, Then reading requires a token (401) and mutations require operator (403 for viewer)."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "IN_PROGRESS",
+      "dependencies": ["US-091", "US-120"],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "added_midsprint": "Added to Sprint 3 in autonomous mode (PO asked for continuous progress); additional STRETCH.",
+      "spec": "ACCEPTED 2026-06-28 (US-110)",
+      "technical_tasks": [
+        {"id": "US-110-T1", "desc": "console package: embedded vanilla UI (go:embed) + /api/ reverse-proxy to the backend (same origin, SSE streaming, forwarded Authorization) + cmd/console", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-110-T2", "desc": "UI web/index.html: unified resources, nodes, live metrics (SSE via fetch-stream), lifecycle, audit; Bearer token", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-110-T3", "desc": "Package tests (static + proxy + Authorization) 93.3% -race; end-to-end LIVE smoke test (lab-node-0): RBAC 401/403/200", "work_attribution": "AI", "status": "DONE"},
+        {"id": "US-110-T4", "desc": "DoD: human code review (P8) -> DONE", "work_attribution": "HUMAN", "status": "PENDING"}
+      ],
+      "status_note": "MVP delivered and verified live. Outside the MVP: topology/heatmap (US-111), OIDC login (US-120 complete)."
+    }
+  ]
+}

@@ -1,132 +1,132 @@
 # ION Server
 
-**Hipervisor de agregación de recursos ("servidor definido por software")**
+**Resource-aggregation hypervisor ("software-defined server")**
 
-> **Estado: investigación y prueba de concepto (PoC). No es un producto ni está listo para producción.**
-> Hoy existen el plano de control, la lógica de coherencia de memoria distribuida (DSM) y su validación entre máquinas de laboratorio. El *datapath* de virtualización (módulo de kernel, integración con QEMU/KVM) **todavía no está implementado**.
+> **Status: research and proof of concept (PoC). Not a product and not ready for production.**
+> The control plane, the distributed shared memory (DSM) coherence layer and its validation across lab machines exist today. The virtualization *datapath* (kernel module, QEMU/KVM integration) is **not implemented yet**.
 
-ION Server explora la **virtualización inversa *many-to-one***: en lugar de dividir un servidor físico en muchas máquinas virtuales, junta **N máquinas físicas en una sola máquina virtual**. Un Linux huésped **sin modificar** vería la *suma* de CPU, RAM e I/O de todos los nodos (`nproc`, `lscpu`, `free`, `/proc/meminfo`).
+ION Server explores **reverse, many-to-one virtualization**: instead of splitting one physical server into many virtual machines, it joins **N physical machines into a single virtual machine**. An **unmodified** Linux guest would see the *sum* of the CPU, RAM and I/O of all nodes (`nproc`, `lscpu`, `free`, `/proc/meminfo`).
 
 ```mermaid
 graph LR
-    subgraph T["Virtualización tradicional (1 → N)"]
-      H1["1 servidor físico"] --> V1["VM 1"]
+    subgraph T["Traditional virtualization (1 → N)"]
+      H1["1 physical server"] --> V1["VM 1"]
       H1 --> V2["VM 2"]
       H1 --> V3["VM 3"]
     end
-    subgraph I["Virtualización inversa — ION Server (N → 1)"]
-      P1["Nodo 1"] --> G["1 VM agregada<br/>(suma de CPU + RAM + I/O)"]
-      P2["Nodo 2"] --> G
-      P3["Nodo N"] --> G
+    subgraph I["Reverse virtualization — ION Server (N → 1)"]
+      P1["Node 1"] --> G["1 aggregated VM<br/>(sum of CPU + RAM + I/O)"]
+      P2["Node 2"] --> G
+      P3["Node N"] --> G
     end
 ```
 
-## Qué es y qué no es
+## What it is and what it is not
 
-| Es | No es |
+| It is | It is not |
 |---|---|
-| Un proyecto de investigación/ingeniería con arquitectura documentada (ADRs, C4), especificaciones y código de PoC con pruebas. | Un producto terminado, soportado o con garantía de rendimiento. |
-| Una implementación **propia** de coherencia de memoria distribuida (Ivy/MSI, write-invalidate) en Go, sin dependencias externas. | Un fork ni un derivado del código de GiantVM, TidalScale ni ScaleMP. |
-| Un lugar para estudiar si la agregación por software es viable con redes comunes. | Una demostración de que la técnica rinde bien con cargas reales: **no está medido**. |
+| A research/engineering project with documented architecture (ADRs, C4), specifications and PoC code with tests. | A finished, supported product, or one with guaranteed performance. |
+| An **original** implementation of distributed shared memory coherence (Ivy/MSI, write-invalidate) in Go, with no external dependencies in the default build. | A fork or derivative of the code of GiantVM, TidalScale or ScaleMP. |
+| A place to study whether software aggregation is viable on commodity networks. | A demonstration that the technique performs well on real workloads: **this is not measured**. |
 
-El determinante de viabilidad es la **memoria compartida distribuida coherente por red**: una página remota cuesta microsegundos frente a ~100 ns de la RAM local. Todo el diseño se organiza alrededor de ese problema.
+The determinant of viability is **network-coherent distributed shared memory**: a remote page costs microseconds versus ~100 ns for local RAM. The whole design is organized around that problem.
 
-## Qué funciona hoy (verificado por las pruebas del repo)
+## What works today
 
-- **Plano de control** (`codigo/control-plane/`): agente por nodo, backend que agrega la vista de recursos, API REST/SSE, control de acceso por token y catálogo de métricas Prometheus `ion_*`.
-- **DSM por red** (`codigo/dataplane/dsm/`): coherencia write-invalidate con directorio por *home*, operaciones `Read`/`Write`/`RMWAdd` atómicas, migración de propiedad guiada por localidad y detección de *false sharing*. Transportes TCP, en memoria y RDMA (este último solo con etiqueta de build `rdma`).
-- **Simulación del protocolo** y suite de coherencia (`make spike`).
-- **Validado entre máquinas reales de laboratorio**: dos nodos con 100 RMW atómicas cada uno dan un contador de 200, sin actualizaciones perdidas.
+- **Control plane** (`code/control-plane/`): per-node agent, backend that aggregates the resource view, REST/SSE API, token-based access control and a Prometheus `ion_*` metrics catalog.
+- **DSM over the network** (`code/dataplane/dsm/`): write-invalidate coherence with a per-page *home* directory, atomic `Read`/`Write`/`RMWAdd` operations, locality-driven ownership migration and *false sharing* detection. TCP, in-memory and RDMA transports (RDMA only behind the `rdma` build tag).
+- **Protocol simulation** and a coherence test suite (`make spike`).
+- **Validated across real lab machines** (as recorded in the project's own reports): two nodes performing 100 atomic RMW operations each produce a counter of 200, with no lost updates.
 
-## Estado conocido del snapshot (verificado en CI de GitHub, 2026-12-21)
+## Known state of this snapshot (verified in GitHub CI, 2026-12-21)
 
-- **Compilan y pasan pruebas:** los paquetes de la DSM (`dataplane/dsm/...`, `bytedsm`, `pageserver`, `io/...`), el agente, el exportador de métricas, el contrato de tipos y varios binarios de demostración (`dsm-node`, `dsm-cluster`, `dsm-spike`, `dsm-latency`, `agent`, `console`).
-- **No compilan todavía:** `control-plane/backend` (y por tanto `cmd/backend`) y `cmd/ion-vm`: hay referencias a campos y tipos sin definir (`NodeHealths`, `Topology`). Son defectos del código original, no se corrigieron en este snapshot.
-- **`dataplane/uffd`:** su prueba falla en el entorno de CI (requiere `userfaultfd` y privilegios).
-- `ion-fuse-node` queda tras la etiqueta de build `fuse` y requiere añadir una dependencia externa.
+- **Build and pass tests:** the DSM packages (`dataplane/dsm/...`, `bytedsm`, `pageserver`, `io/...`), the agent, the metrics exporter, the type contract and several demo binaries (`dsm-node`, `dsm-cluster`, `dsm-spike`, `dsm-latency`, `agent`, `console`).
+- **Do not build yet:** `control-plane/backend` (and therefore `cmd/backend`) and `cmd/ion-vm`: they reference undefined fields and types (`NodeHealths`, `Topology`). These are defects in the original code and were not fixed in this snapshot.
+- **`dataplane/uffd`:** its test fails in the CI environment (it requires `userfaultfd` and privileges).
+- `ion-fuse-node` sits behind the `fuse` build tag and requires adding an external dependency.
 
-## Qué NO existe todavía
+## What does NOT exist yet
 
-- Interceptación de memoria del huésped a nivel kernel/EPT, reenvío de IPI/interrupciones, sincronización de tiempo entre nodos, presentación de ACPI/SMBIOS agregado y arranque del huésped (`dataplane/{kmod,qemu,vcpu,time,io,boot,ft}` son esqueletos).
-- Mediciones de rendimiento en cargas reales. Las latencias de la DSM en el PoC son de laboratorio y no representan un producto.
-- Tolerancia a fallos más allá de ganchos de drenado y telemetría de salud.
+- Guest-memory interception at kernel/EPT level, IPI/interrupt forwarding, cross-node time synchronization, presentation of aggregated ACPI/SMBIOS tables and guest boot (`dataplane/{kmod,qemu,vcpu,time,io,boot,ft}` are skeletons).
+- Performance measurements on real workloads. DSM latencies in the PoC are laboratory figures and do not represent a product.
+- Fault tolerance beyond drain hooks and health telemetry.
 
-## Arquitectura
+## Architecture
 
-### Contexto
+### Context
 
 ```mermaid
 graph TD
-    OP["Operador / SRE"]
-    GUEST["SO huésped Linux NO modificado<br/>(ve CPU + RAM agregados)"]
-    EXT["Observabilidad externa<br/>(Grafana / TSDB) — opcional"]
-    ION["ION SERVER<br/>hipervisor distribuido inverso"]
-    NODES["N nodos físicos x86-64<br/>(VT-x/EPT, RAM, NIC)"]
-    FABRIC["Red de interconexión<br/>(RDMA objetivo; TCP en el PoC)"]
+    OP["Operator / SRE"]
+    GUEST["Unmodified Linux guest OS<br/>(sees aggregated CPU + RAM)"]
+    EXT["External observability<br/>(Grafana / TSDB) — optional"]
+    ION["ION SERVER<br/>reverse distributed hypervisor"]
+    NODES["N physical x86-64 nodes<br/>(VT-x/EPT, RAM, NIC)"]
+    FABRIC["Interconnect<br/>(RDMA target; TCP in the PoC)"]
 
-    OP -->|"consola web"| ION
-    ION -->|"presenta vCPU + RAM + I/O agregados"| GUEST
-    ION -->|"corre sobre"| NODES
-    NODES -->|"DSM, forwarding, sync de tiempo"| FABRIC
-    ION -.->|"métricas"| EXT
+    OP -->|"web console"| ION
+    ION -->|"presents aggregated vCPU + RAM + I/O"| GUEST
+    ION -->|"runs on"| NODES
+    NODES -->|"DSM, forwarding, time sync"| FABRIC
+    ION -.->|"metrics"| EXT
 ```
 
-### Dos planos independientes
+### Two independent planes
 
-El **plano de datos** (memoria, vCPU, I/O) nunca depende del **plano de control** (gestión, consola, métricas). El código lo hace cumplir: el plano de datos no importa el plano de control (`make deps-check`).
+The **data plane** (memory, vCPU, I/O) never depends on the **control plane** (management, console, metrics). The code enforces this: the data plane does not import the control plane (`make deps-check`).
 
 ```mermaid
 graph TD
-    subgraph PD["PLANO DE DATOS"]
-      HV1["Nodo 1 — DSM + vCPU + forwarding"]
-      HV2["Nodo 2..N — DSM + vCPU + forwarding"]
-      NET["Interconexión<br/>páginas, invalidaciones, IPIs"]
+    subgraph PD["DATA PLANE"]
+      HV1["Node 1 — DSM + vCPU + forwarding"]
+      HV2["Node 2..N — DSM + vCPU + forwarding"]
+      NET["Interconnect<br/>pages, invalidations, IPIs"]
       HV1 <--> NET
       HV2 <--> NET
     end
-    subgraph PC["PLANO DE CONTROL (red de gestión)"]
-      AG["Agentes por nodo (Go)<br/>/metrics · inventario · salud"]
+    subgraph PC["CONTROL PLANE (management network)"]
+      AG["Per-node agents (Go)<br/>/metrics · inventory · health"]
       BE["Backend (Go)<br/>REST + SSE · RBAC"]
       PROM["Prometheus"]
     end
-    UI["Consola web"]
-    HV1 -.->|telemetría| AG
-    HV2 -.->|telemetría| AG
+    UI["Web console"]
+    HV1 -.->|telemetry| AG
+    HV2 -.->|telemetry| AG
     AG --> BE
     PROM -->|scrape| AG
     UI -->|"REST + SSE"| BE
 ```
 
-### Coherencia de memoria (DSM)
+### Memory coherence (DSM)
 
-Cada página tiene un **ancla** (`página mod N`) que serializa los accesos y guarda el *copyset*. El protocolo es Ivy/MSI con *write-invalidate*:
+Every page has an **anchor** (`page mod N`) that serializes accesses and holds the *copyset*. The protocol is Ivy/MSI with *write-invalidate*:
 
 ```mermaid
 sequenceDiagram
-    participant A as Nodo A (escribe)
-    participant H as Ancla (home) de la página
-    participant B as Nodo B (tiene copia Shared)
-    A->>H: WriteReq(página)
-    H->>B: Invalidate(página)
-    B-->>H: ack (copia → Invalid)
-    H-->>A: grant (A pasa a Modified)
-    Note over A,H: Lecturas posteriores de B piden ReadReq<br/>y reciben la versión nueva
+    participant A as Node A (writes)
+    participant H as Anchor (home) of the page
+    participant B as Node B (holds a Shared copy)
+    A->>H: WriteReq(page)
+    H->>B: Invalidate(page)
+    B-->>H: ack (copy → Invalid)
+    H-->>A: grant (A becomes Modified)
+    Note over A,H: Later reads from B issue ReadReq<br/>and receive the new version
 ```
 
-Entre los mensajes del protocolo están `ReadReq`, `WriteReq`, `RMWAddReq`, `GrantReq` e `Invalidate` (el diagrama es una versión simplificada). Cuando un nodo remoto domina los accesos a una página, el planificador de localidad recomienda traspasar la **propiedad** a ese nodo con un handoff atómico.
+Among the protocol messages are `ReadReq`, `WriteReq`, `RMWAddReq`, `GrantReq` and `Invalidate` (the diagram is a simplified version). When a remote node dominates the accesses to a page, the locality scheduler recommends handing **ownership** over to that node through an atomic handoff.
 
-### Componentes de la DSM
+### DSM components
 
 ```mermaid
 graph TD
-    EPT["Interceptor de fallos de página<br/>(EPT/NPT — objetivo; userfaultfd en el PoC)"]
-    PFH["Manejador de fallo de página"]
-    PROTO["Motor de coherencia Ivy/MSI"]
-    DIR["Directorio de propiedad"]
-    FS["Detector de false sharing"]
-    SCHED["Planificador de localidad"]
-    RT["Transporte (TCP / RDMA / memoria)"]
-    TELE["Métricas DSM"]
+    EPT["Page-fault interceptor<br/>(EPT/NPT — target; userfaultfd in the PoC)"]
+    PFH["Page-fault handler"]
+    PROTO["Ivy/MSI coherence engine"]
+    DIR["Ownership directory"]
+    FS["False-sharing detector"]
+    SCHED["Locality scheduler"]
+    RT["Transport (TCP / RDMA / memory)"]
+    TELE["DSM metrics"]
 
     EPT --> PFH --> PROTO
     PROTO --> DIR
@@ -137,63 +137,57 @@ graph TD
     SCHED -.-> TELE
 ```
 
-### Fases del plan
+### Plan phases
 
 ```mermaid
 graph LR
-    G0["Gate 0<br/>spike de DSM<br/>go / no-go"] --> PoC["PoC<br/>2–4 nodos"] --> F1["Fase 1<br/>sub-página,<br/>hot-spare"] --> F2["Fase 2<br/>localidad con ML,<br/>8–16 nodos"]
+    G0["Gate 0<br/>DSM spike<br/>go / no-go"] --> PoC["PoC<br/>2–4 nodes"] --> F1["Phase 1<br/>sub-page,<br/>hot-spare"] --> F2["Phase 2<br/>ML-driven locality,<br/>8–16 nodes"]
 ```
 
-## Estructura del repositorio
+## Repository layout
 
-| Ruta | Contenido |
+| Path | Contents |
 |---|---|
-| `codigo/control-plane/` | agente, backend, exportador de métricas, contrato de tipos |
-| `codigo/dataplane/dsm/` | protocolo, directorio, transporte, localidad, simulación |
-| `codigo/dataplane/` (resto) | esqueletos del datapath real (kmod, qemu, vcpu, tiempo, I/O, arranque) |
-| `codigo/cmd/` | binarios de demostración (`dsm-node`, `dsm-cluster`, `dsm-spike`, `agent`, `backend`) |
-| `documentacion/arquitectura/` | arquitectura, ADRs, investigación y auditoría del proceso |
-| `documentacion/desarrollo/` | plan, contratos de API, pruebas, informes de estado |
-| `documentacion/pmo/` | gobierno del proyecto (historias, especificaciones, backlog) |
+| `code/control-plane/` | agent, backend, metrics exporter, type contract |
+| `code/dataplane/dsm/` | protocol, directory, transport, locality, simulation |
+| `code/dataplane/` (rest) | skeletons of the real datapath (kmod, qemu, vcpu, time, I/O, boot) |
+| `code/cmd/` | demo binaries (`dsm-node`, `dsm-cluster`, `dsm-spike`, `agent`, `backend`) |
+| `docs/architecture/` | architecture, ADRs, research and process audit |
+| `docs/development/` | plan, API contracts, tests, status reports |
+| `docs/pmo/` | project governance (stories, specifications, backlog) |
 
-## Compilar y probar
+## Build and test
 
-Requiere Go 1.24 o superior. El build por defecto no usa dependencias externas. El demonio opcional `ion-fuse-node` sí depende de [`hanwen/go-fuse`](https://github.com/hanwen/go-fuse) y solo se compila con la etiqueta `fuse` (`go get github.com/hanwen/go-fuse/v2` y `go build -tags fuse ./cmd/ion-fuse-node`).
+Requires Go 1.24 or later. The default build uses no external dependencies. The optional `ion-fuse-node` daemon does depend on [`hanwen/go-fuse`](https://github.com/hanwen/go-fuse) and is only built with the `fuse` tag (`go get github.com/hanwen/go-fuse/v2` and `go build -tags fuse ./cmd/ion-fuse-node`).
 
 ```bash
-make build      # go vet + compilación
-make test       # pruebas de coherencia y del plano de control
-make race       # pruebas con detector de carreras (requiere cgo)
-make spike      # informe del spike de DSM (simulación)
-make cluster    # N nodos DSM reales en loopback
-make demo       # 2 agentes + backend con vista agregada
+make build      # go vet + build
+make test       # coherence and control-plane tests
+make race       # tests with the race detector (requires cgo)
+make spike      # DSM spike report (simulation)
+make cluster    # N real DSM nodes on loopback
+make demo       # 2 agents + backend with an aggregated view
 ```
 
-## Inspiración y trabajos relacionados
+## Inspiration and related work
 
-ION Server se inspira en ideas públicas del área. Según su documentación de diseño, es una implementación propia (*clean-room*) y no reutiliza código de estos proyectos:
+ION Server is inspired by public ideas in the field. According to its design documentation it is an original (*clean-room*) implementation and does not reuse code from these projects:
 
-- **GiantVM** — hipervisor distribuido Tipo II (VEE 2020; ACM TACO 2022).
-- **TidalScale** (HPE) y **ScaleMP vSMP** — productos comerciales de agregación.
-- **Ivy** (Li & Hudak, ACM TOCS, 1989) — protocolo de memoria virtual compartida.
-- Munin / TreadMarks — consistencia a granularidad sub-página.
+- **GiantVM** — Type-II distributed hypervisor (VEE 2020; ACM TACO 2022).
+- **TidalScale** (HPE) and **ScaleMP vSMP** — commercial aggregation products.
+- **Ivy** (Li & Hudak, ACM TOCS, 1989) — shared virtual memory protocol.
+- Munin / TreadMarks — sub-page granularity consistency.
 
-La arquitectura se planteó como *clean-room* sobre bases modernas y usa a GiantVM solo como referencia conceptual (ver ADR-002).
+The architecture was designed as *clean-room* on modern foundations and uses GiantVM only as a conceptual reference (see ADR-002).
 
-## Aviso sobre patentes
+## Patent notice
 
-En este campo existen patentes vigentes, por ejemplo la **US 10,853,119** ("GiantVM for resource aggregation"). Una licencia de código abierto **no otorga ni elimina derechos de terceros**: quien use o despliegue estas ideas es responsable de evaluar su libertad de operación. El proyecto documenta este riesgo (ADR-002, riesgo 6) y **no constituye opinión legal**.
+Patents exist in this field, for example **US 10,853,119** ("GiantVM for resource aggregation"). An open-source license **neither grants nor removes third-party rights**: whoever uses or deploys these ideas is responsible for assessing their own freedom to operate. The project documents this risk (ADR-002, risk 6) and **is not legal advice**.
 
-## Licencia
+## License
 
-[Apache License 2.0](LICENSE). Ver también [`NOTICE`](NOTICE).
+[Apache License 2.0](LICENSE). See also [`NOTICE`](NOTICE).
 
-## Garantía y uso
+## Warranty and use
 
-El software se ofrece **"tal cual"**, sin garantía de ningún tipo. No lo uses en producción ni con datos que no puedas perder.
-
----
-
-### English summary
-
-**ION Server** is a research / proof-of-concept *reverse hypervisor* (many-to-one virtualization): it aims to present N physical machines as a single virtual machine to an unmodified Linux guest. **Status: PoC.** The control plane and a distributed shared memory (DSM) coherence layer (Ivy/MSI write-invalidate, Go, stdlib-only) are implemented and tested; the kernel/QEMU datapath is **not** implemented and performance is **not** measured. It is inspired by public prior art (GiantVM, TidalScale, ScaleMP vSMP, Ivy) without reusing their code. Patents exist in this field (e.g. US 10,853,119); a software license does not grant or remove third-party patent rights. Provided "as is", without warranty.
+The software is provided **"as is"**, without warranty of any kind. Do not use it in production or with data you cannot afford to lose.

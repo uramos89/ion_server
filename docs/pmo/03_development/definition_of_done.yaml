@@ -1,0 +1,18 @@
+# definition_of_done.yaml — a story is marked DONE only after verifying ALL of the following
+criteria:
+  - code_review_approved: true              # P8: human review (gate) mandatory
+  - tests_written_before_code: true         # P3 Test-First
+  - unit_tests_passed_80_percent: true
+  - integration_tests_passed: true
+  - acceptance_criteria_verified: true      # Gherkin -> automated tests
+  - documentation_updated: true
+  # --- ISO quality genome (constitution.md §3) ---
+  - iso9001_design_record_updated: true     # spec.md as the reviewed/approved design record
+  - iso25010_quality_attributes_measured: true   # quality metrics measured vs success criteria
+  - iso27001_security_validation_passed: true    # when applicable (datapath/console): encryption/RBAC/logging
+  - iso42001_ai_governance_checked: true         # when applicable (ML features): bias/metrics/fallback
+  - spec_fidelity_verified: true            # P5: implementation == spec.md (no undocumented deviations)
+# Additional gate for low-level subsystems (DSM/vCPU):
+low_level_gate:
+  - coherence_stress_passed: true           # litmus x86-TSO, criterion C3 (BLOCKING)
+  - no_data_corruption: true

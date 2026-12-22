@@ -1,0 +1,55 @@
+{
+  "sprint": 13,
+  "status": "IN_PROGRESS",
+  "sprint_goal": "Binary page-server protocol + real CGO UFFD + remote TLB shootdown (coherence MUSTs)",
+  "sprint_outcome": "S13-001 DONE (load_s=347.8s, gen_tps=11.3 tok/s, +501% vs S8). S13-005 DONE (write-behind retry queue). S13-002 DONE (UFFD build tag linux&&amd64 + shim node_uffd.go; deployment deferred to a host with ≥32GB RAM). S13-003/S13-004 require HUMAN work (kernel module + kvmclock TCP).",
+  "stories": [
+    {
+      "id": "S13-001",
+      "title": "Binary page-server protocol (replaces JSON+base64)",
+      "status": "DONE",
+      "story_points": 3,
+      "work_attribution": "AI",
+      "notes": "Implemented and DEPLOYED 2026-07-01. Commits: 8b4e071 (initial), 1cfd6dc (ion-fuse-node), 7c46c6a (cache removal). Replaces JSON+base64 with pure binary framing in server.go + ion-fuse-node/main.go. Net reduction ~27%: read response 5620B→4101B, write request 5592B→4109B. Coordinated deployment 2026-07-01 ~18:11 UTC: (1) VM stopped, (2) ion-fuse-node updated on lab-node-0, (3) ion-page-server updated via stop+mv+start on lab-node-1+lab-node-2, (4) VM restarted. INCIDENT during deployment: guest soft lockup (task_numa_work) — fix kernel.numa_balancing=0. S12-004 benchmark: load_s=756.6s, gen_tps=0.19 tok/s (10× REGRESSION). ROOT CAUSE FOUND 2026-07-01: in-process sync.Map cache without eviction accumulated 9.68 GB RSS on lab-node-0 (14 GB total RAM); swap 3.9/4.0 GB exhausted → swap thrashing during inference. FIX (commit 7c46c6a): remove sync.Map population in readPage and writePage — delegate page caching to the kernel (FOPEN_KEEP_CACHE). With RSS ~100 MB, the kernel keeps the 8 GB model in page cache; warm inference = zero TCP. Second deployment executed 2026-07-01 ~19:07 UTC. FINAL BENCHMARK S13-001 (2026-07-01): BENCH_START=19:08:10 UTC, BENCH_END=19:13:59 UTC. Cold metrics: load_s=347.8s (5.8 min), gen_tps=11.3 tok/s, eval_count=2, eval_duration=176647000 ns. Warm: 4s total (19:13:59→19:14:03 UTC). content='pong' ✓. raw: total_duration=349623895377 load_duration=347789680130 prompt_eval_count=32 prompt_eval_duration=1652549000 eval_count=2 eval_duration=176647000. Comparison: S8 baseline load_s=532s gen_tps=1.88 | S12-004 with broken cache load_s=756.6s gen_tps=0.19 (10× regression) | S13-001 fix load_s=347.8s gen_tps=11.3 (6× over baseline). TCP latencies: lab-node-1 avg=543µs (1.45%>5ms), lab-node-2 avg=359µs (0.31%>5ms) — against the RNF-01 target of ≤60µs p50: NOT yet met (avg >> p50 target).",
+      "priority": "SHOULD"
+    },
+    {
+      "id": "S13-002",
+      "title": "UFFD CGO Phase 2: real userfaultfd syscall inside ion-fuse-node",
+      "status": "DONE",
+      "story_points": 8,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-01. Completed steps: (1) Build tag changed linux&&uffd→linux&&amd64 in dataplane/uffd/{uffd.go,uffd_test.go,pager.go}; no longer requires a custom tag, compiles in any linux/amd64 build. (2) Fixed unsafe.Pointer(dst) where dst was uintptr — collapsed into a single expression: unsafe.Pointer(uintptr(r.base)+uintptr(page*PageSize)). go vet ./... clean. (3) Integration shim cmd/ion-fuse-node/node_uffd.go created (build tag linux&&amd64&&uffdnode): defines uffdNode{pc,region,npages}, newUFFDNode(pc) with Fetch=pc.tryRead, readPage from mmap (checks pending S13-005 first for write-behind coherence), invalidate(offset). CGO_ENABLED=1 go build -tags uffdnode ./cmd/ion-fuse-node/ → BUILD OK. DEPLOYMENT GATE — do NOT activate on a host with <32GB RAM: UFFD region node1+node2=8.0GB + QEMU anon node1+node2 (FOPEN_DIRECT_IO)=8.0GB + QEMU node0=4.0GB = 20.0GB total; lab-node-0 has 14GB. Steps 2-4 are available via the shim API but not connected to the serving path until a RAM upgrade.",
+      "priority": "SHOULD"
+    },
+    {
+      "id": "S13-003",
+      "title": "US-032: remote TLB shootdown with ACK",
+      "status": "TODO",
+      "story_points": 8,
+      "work_attribution": "HUMAN",
+      "notes": "US-032 from the product backlog (MUST). When the guest performs a TLB shootdown (IPI FLUSH) on pages that exist on a remote node, send the invalidation to the corresponding node and wait for ACK before continuing. Mechanism: hook in ion_ipi.ko on APIC_ICR write for IPI type=FLUSH_TLB, TCP forwarding to ion-ipi-relay on lab-node-1/2, ACK response. Without this: the guest may see an inconsistent TLB across nodes under workloads with shared writes.",
+      "priority": "MUST",
+      "depends_on": "US-011"
+    },
+    {
+      "id": "S13-004",
+      "title": "US-041: kvmclock propagation from the master",
+      "status": "TODO",
+      "story_points": 5,
+      "work_attribution": "HUMAN",
+      "notes": "US-041 from the product backlog (MUST). ion-tsc already distributes TSC offset/scaling (US-040 DONE). Still missing: distribute the kvmclock struct (pvclock_vsyscall_time_info) from the primary to the workers so the guest does not see clocksource tsc unstable. Implement in cmd/ion-tsc: read KVM_GET_CLOCK from the primary, serialize the pvclock struct, send to followers over TCP :9094, followers apply KVM_SET_CLOCK. Dependency: US-040 DONE.",
+      "priority": "MUST",
+      "depends_on": "US-040"
+    },
+    {
+      "id": "S13-005",
+      "title": "Write-behind retry queue: data integrity on writePage failure",
+      "status": "DONE",
+      "story_points": 5,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-01. ORIGINAL DATA INTEGRITY BUG: when writePage exhausted the 3 TCP retries, the page server was left with zeros at the offset, and the later kernel eviction caused a read of zeros → weight corruption in QEMU. FIX (option A): write-behind retry queue with sync.Map (pending offset→*pendingWrite) + background goroutine with exponential backoff (1s→2s→4s→…→60s). readPage() checks the pending buffer BEFORE going to TCP → avoids zeros. writePage() on failure: LoadOrStore in the pending map + signal to the retry goroutine via the pendingWake chan. HWM alert at 512 entries. Clean shutdown: log.Warn if unsynchronized pages remain. Validation 2026-07-01 20:03–20:10 UTC: load_s=412.0s, gen_tps=7.94 tok/s, content='pong' ✓ (cold start after QEMU restart, clean kernel page cache; lower performance than the S13-001 benchmark due to the cold state of the page servers, NOT a code regression). NUMA balancing=0 confirmed persistent in the guest. kernel.numa_balancing=0 in /etc/sysctl.d/99-ion-numa.conf.",
+      "priority": "SHOULD"
+    }
+  ]
+}

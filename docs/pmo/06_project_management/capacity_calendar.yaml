@@ -1,0 +1,11 @@
+# capacity_calendar.yaml — capacity factor and non-working days
+team_capacity_factor: 0.85   # Scrum meetings + human-in-the-loop review (gate)
+working_days_per_sprint: 5   # weekly sprint
+holidays:
+  - 2026-09-16   # example (adjust to the team's actual calendar)
+  - 2026-12-25
+  - 2027-01-01
+company_wide_events:
+  - date: 2026-07-15
+    description: "All-hands (3 hours) — deducts capacity that day"
+notes: "The 0.85 factor already accounts for human-in-the-loop review, the deliberate bottleneck of the AI-intensive model (see constitution.md P8)."

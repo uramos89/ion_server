@@ -6,6 +6,6 @@ __pycache__/
 *.ko
 /tmp/
 # Compiled Go binaries at repo root / output dirs
-codigo/ion-fuse-node
-codigo/ion-page-server
-codigo/bin/
+code/ion-fuse-node
+code/ion-page-server
+code/bin/

@@ -1,0 +1,58 @@
+groups:
+  - name: ion_cluster
+    interval: 30s
+    rules:
+
+      # Node down: the agent does not respond (US-102)
+      - alert: IonNodeDown
+        expr: ion_control_plane_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "ION node {{ $labels.node }} is not responding"
+          description: "ion_control_plane_up=0 for more than 30s. The node may be down or the agent may have failed."
+
+      # DSM thrashing: very high invalidation rate — possible false sharing or extreme load (US-102)
+      - alert: IonDSMThrashing
+        expr: rate(ion_dsm_invalidations_total[1m]) > 1000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DSM thrashing on node {{ $labels.node }}"
+          description: "DSM invalidation rate > 1000/s for 1 minute on {{ $labels.node }}. Possible false sharing or a pathological access pattern."
+
+      # High transport latency: the average Send latency exceeds 10ms (US-102)
+      - alert: IonTransportHighLatency
+        expr: >
+          (
+            rate(ion_transport_latency_ns_total[5m]) /
+            rate(ion_transport_latency_count[5m])
+          ) > 10000000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High transport latency on node {{ $labels.node }}"
+          description: "Average TCP Send latency > 10ms for 2 minutes on {{ $labels.node }}. Check for network congestion or node load."
+
+      # Rising transport errors: sendErrors increasing (US-102)
+      - alert: IonTransportErrors
+        expr: rate(ion_transport_retransmits_total[5m]) > 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "TCP transport errors on node {{ $labels.node }}"
+          description: "Transport error/retransmission rate > 10/s on {{ $labels.node }}. Check network connectivity between nodes."
+
+      # Elevated node failure risk (US-102, RF-17/25)
+      - alert: IonNodeHighFailureRisk
+        expr: ion_node_failure_risk > 0.7
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated failure risk on node {{ $labels.node }}"
+          description: "ion_node_failure_risk={{ $value | humanize }} on {{ $labels.node }}. Consider draining the node."

@@ -1,20 +1,20 @@
-# Contribuir a ION Server
+# Contributing to ION Server
 
-Antes de escribir una línea de código, lee `documentacion/desarrollo/16_Onboarding_Desarrollo.md` y `documentacion/pmo/memory/constitution.md`.
+Before writing a single line of code, read `docs/development/16_Development_Onboarding.md` and `docs/pmo/memory/constitution.md`.
 
-## Reglas duras
-1. **Spec-first (P4/P7):** no se implementa una feature sin su `spec.md` en estado `ACCEPTED`.
-2. **Gate-driven:** no hay implementación de producto antes de superar el **Gate 0** (`documentacion/pmo/01_requirements/sprints/sprint_02/`).
-3. **Test-First (P3):** las pruebas preceden a la implementación; forman parte del DoD.
-4. **Revisión humana obligatoria (P8):** todo PR se revisa; los PRs sin revisar son WIP que frena el sprint.
-5. **Gate de coherencia:** cambios en `codigo/dataplane/dsm` o `codigo/dataplane/vcpu` requieren litmus x86-TSO en verde (criterio C3) — bloqueante.
-6. **Regla de dependencia (INV-1):** `codigo/dataplane/` no importa `codigo/control-plane/` (`make deps-check` en CI).
-7. **Trazabilidad:** todo PR referencia su historia (`US-XXX`) y su `spec.md`; toda decisión técnica nueva añade un ADR.
+## Hard rules
+1. **Spec-first (P4/P7):** no feature is implemented without its `spec.md` in `ACCEPTED` status.
+2. **Gate-driven:** there is no product implementation before passing **Gate 0** (`docs/pmo/01_requirements/sprints/sprint_02/`).
+3. **Test-First (P3):** tests precede the implementation; they are part of the DoD.
+4. **Mandatory human review (P8):** every PR is reviewed; unreviewed PRs are WIP that slows the sprint.
+5. **Coherence gate:** changes in `code/dataplane/dsm` or `code/dataplane/vcpu` require x86-TSO litmus green (criterion C3) — blocking.
+6. **Dependency rule (INV-1):** `code/dataplane/` does not import `code/control-plane/` (`make deps-check` in CI).
+7. **Traceability:** every PR references its story (`US-XXX`) and its `spec.md`; every new technical decision adds an ADR.
 
-## Flujo de PR
-1. `make validate && make deps-check` en local.
-2. Cumplir DoR antes de empezar, DoD antes de cerrar (`documentacion/pmo/03_development/`).
-3. Rama y push a **`main`** (convención del repo). Mensajes de commit en inglés técnico.
+## PR workflow
+1. `make validate && make deps-check` locally.
+2. Meet the DoR before starting, the DoD before closing (`docs/pmo/03_development/`).
+3. Branch and push to **`main`** (repo convention). Commit messages in technical English.
 
-## Definition of Done (resumen)
-Code review ✓ · Test-First ✓ · unit ≥80% ✓ · integración ✓ · AC verificados ✓ · docs ✓ · evidencia ISO (9001/25010/27001/42001 según aplique) ✓ · fidelidad spec↔implementación ✓.
+## Definition of Done (summary)
+Code review ✓ · Test-First ✓ · unit ≥80% ✓ · integration ✓ · AC verified ✓ · docs ✓ · ISO evidence (9001/25010/27001/42001 as applicable) ✓ · spec↔implementation fidelity ✓.

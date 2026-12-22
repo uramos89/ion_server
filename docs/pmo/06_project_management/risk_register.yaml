@@ -1,0 +1,149 @@
+# risk_register.yaml — ION Server (ISO 21500 / ISO 9001 risk management)
+# Living register. Scale: probability/impact = {bajo, medio, alto, critico} (low, medium, high, critical). Review at every Sprint Review.
+# Consolidates the risks from docs/architecture/00 §5 and from the project_charter, with owner and follow-up.
+meta:
+  last_updated: "2026-06-28"
+  owner_process: "Scrum Master (Scrum agent) + PO"
+  review_cadence: "every Sprint Review"
+  notes: "2026-06-28: ADR-009 (datapath without RDMA, conventional Ethernet) revises R-05/R-08/R-10 and adds R-12/R-13/R-14."
+risks:
+  - id: R-01
+    title: "The coherent DSM over the network is the bottleneck and the main risk"
+    category: tecnico
+    probability: alto
+    impact: critico
+    source: "docs/architecture/00 §5 (Risk 1); GiantVM TACO 2022"
+    mitigation: "Gate 0 (spike US-001) before committing the roadmap; first-class metric locality (E7); sub-page (E1); batching of invalidations outside the lock (ADR-009)."
+    owner: "Senior kernel engineer"
+    related: [US-001, E1, E7]
+    status: open
+  - id: R-02
+    title: "Failure surface multiplied (MTBF_aggregate ≈ MTBF_node/N)"
+    category: tecnico
+    probability: alto
+    impact: critico
+    source: "RNF-07; docs/architecture/00 §5 (Risk 2)"
+    mitigation: "Predictive detection + drain + hot-spare (E8); health hooks from day one; realistic SLO per N."
+    owner: "Distributed systems engineer"
+    related: [US-080, US-081, E8]
+    status: open
+  - id: R-03
+    title: "False sharing / page thrashing at 4 KiB degrades performance"
+    category: tecnico
+    probability: alto
+    impact: alto
+    source: "RF-05; TreadMarks/Munin"
+    mitigation: "Sub-page granularity + twin/diff (US-015); thrashing observability (RF-24)."
+    owner: "Senior kernel engineer"
+    related: [US-015, US-100]
+    status: open
+  - id: R-04
+    title: "Low-level correctness (atomics/barriers/TLB/IPI/time) cross-node"
+    category: tecnico
+    probability: medio
+    impact: critico
+    source: "RF-10/RF-12; docs/architecture/00 §5 (Risk 4)"
+    mitigation: "x86-TSO floor (ADR-003); litmus tests (blocking gate C3); model checking of the protocol."
+    owner: "Senior kernel engineer"
+    related: [US-013, US-032, US-040, US-041]
+    status: open
+  - id: R-05
+    title: "Remote memory latency structurally high — AGGRAVATED without RDMA (~30-60 µs TCP vs ~1-3 µs RDMA vs ~100 ns local)"
+    category: tecnico
+    probability: cierto
+    impact: estructural
+    source: "RNF-01; Li & Hudak 1989; ADR-009 (RDMA out of budget)"
+    mitigation: "ADR-009: minimizing the FREQUENCY of remote accesses is now the ONLY term that scales (the cable cannot be accelerated). Target hit-rate ≥99.2% (RNF-03 recalibrated): ownership migration (done) + proactive read-mostly replication (pulled forward to Phase 2) + 1-RTT forwarding + batching outside the lock. Tuned TCP (pool+binary) lowers the unit cost of a fault. Scope limited to partitionable workloads with coarse-grained sharing."
+    owner: "Datapath architect / PO"
+    related: [US-020, US-070, US-001, ADR-009]
+    status: open
+  - id: R-06
+    title: "Patent US 10,853,119 and dense IP field (freedom-to-operate)"
+    category: legal
+    probability: medio
+    impact: alto
+    source: "ADR-002; US 10,853,119"
+    mitigation: "Clean-room (do not copy GiantVM) + claim-by-claim legal opinion BEFORE the roadmap (US-002, part of Gate 0)."
+    owner: "Legal / PO"
+    related: [US-002]
+    status: open
+  - id: R-07
+    title: "Multi-year effort and scarce team profile"
+    category: programa
+    probability: medio
+    impact: alto
+    source: "docs/architecture/00 §5 (Risk 7); TidalScale reference"
+    mitigation: "Phases with exit criteria; gate-driven; honest scope (FT deferred in the PoC); AI-intensive team with gates."
+    owner: "PO + Scrum Master"
+    related: [release_plan]
+    status: open
+  - id: R-08
+    title: "Integration with the modern TDP MMU costlier than GiantVM's shadow MMU"
+    category: tecnico
+    probability: medio
+    impact: medio
+    source: "docs/architecture/03 §B; clean-room over LTS kernel"
+    mitigation: "Validate in the spike (US-001); encapsulate hooks behind a thin layer; pin LTS kernel (US-004)."
+    owner: "Senior kernel engineer"
+    related: [US-001, US-010]
+    status: open
+  - id: R-09
+    title: "Backlog of unreviewed PRs destroys predictability (AI-intensive model)"
+    category: proceso
+    probability: medio
+    impact: medio
+    source: "constitution.md P8"
+    mitigation: "Deliberate human-in-the-loop bottleneck; unreviewed PRs = WIP that stalls the sprint; capacity factor 0.85."
+    owner: "Scrum Master"
+    related: [team_agreement]
+    status: open
+  - id: R-10
+    title: "HW lab provisioning is delayed"
+    category: recurso
+    probability: bajo
+    impact: bajo
+    source: "Sprint 1 (US-003); ADR-009"
+    mitigation: "MITIGATED by ADR-009: the datapath NO LONGER depends on RDMA NICs or an InfiniBand fabric (near-zero capex, reuses existing NICs). Only wiring the 2 PCs to a cheap Ethernet switch remains (US-003 revised, Phase 0)."
+    owner: "SRE / Lab"
+    related: [US-003, ADR-009]
+    status: mitigated
+  - id: R-11
+    title: "Bootstrap/membership without public prior art (own design required)"
+    category: tecnico
+    probability: medio
+    impact: medio
+    source: "docs/architecture/03 §C.2 (residual gap)"
+    mitigation: "Design the membership layer with fault tolerance (Raft/etcd or static seed); fencing; dedicated spec before E5."
+    owner: "Distributed systems engineer"
+    related: [US-051]
+    status: open
+  - id: R-12
+    title: "TCP queueing: one loss triggers fast-retransmit/RTO (~200 ms) and blows up tail latency"
+    category: tecnico
+    probability: medio
+    impact: alto
+    source: "ADR-009; doc 04 §5 (adversarial critique)"
+    mitigation: "Gate 0 requires reporting p99/p999/max (not only p50) and declaring the policy on loss; segregated and wired data network (less loss); evaluate SO_BUSY_POLL/AF_XDP (Phase 2) if the queue is unacceptable. Mean latency (amortized slowdown) is the go/no-go criterion, not the isolated worst case."
+    owner: "Datapath architect"
+    related: [US-001, ADR-009]
+    status: open
+  - id: R-13
+    title: "Ownership ping-pong: without multi-writer, every write-shared page forces a full handoff on writer alternation"
+    category: tecnico
+    probability: alto
+    impact: alto
+    source: "ADR-009; doc 04 §5; pre-mortem migration"
+    mitigation: "Migration governor with cooldown=3 (implemented) mitigates flapping; false-sharing detector; honest scope: fine-grained write-shared workloads are OUT of scope without RDMA (declared in Gate 0). Sub-page twin/diff as a future optimization."
+    owner: "Datapath architect"
+    related: [US-001, US-015, ADR-009]
+    status: open
+  - id: R-14
+    title: "No remote CPU offload (two-sided): the owner node spends CPU serving pages; busy-poll burns 1 core/node"
+    category: tecnico
+    probability: alto
+    impact: medio
+    source: "ADR-009; doc 04 §1 and §5"
+    mitigation: "Deduct the datapath CPU cost (including the busy-poll core if AF_XDP is used) from the offered aggregate CPU — this partly contradicts many-to-one and must be reflected in the capacity model. Prioritize read-mostly replication (turns recurring reads into zero messages, the cheapest path in CPU)."
+    owner: "Datapath architect"
+    related: [US-001, ADR-009]
+    status: open

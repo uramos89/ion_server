@@ -1,0 +1,79 @@
+{
+  "sprint": 4,
+  "type": "poc",
+  "start_date": "2026-07-20",
+  "end_date": "2026-07-24",
+  "date_note": "Planned 2026-06-29. Nominal window after Sprint 3; continuous delivery mode (the AI work may move forward).",
+  "sprint_goal": "PoC observability/operability + visualization: US-070 (locality), US-080 (health/drain), US-111 (topology/heatmap console) to DONE.",
+  "capacity_sp": 15,
+  "committed_sp": 15,
+  "depends_on": "Sprint 3 closed (control plane DONE). Gate 0 = CONDITIONAL GO (RNF-01 number still pending the cable, ACT-S2-01).",
+  "critical_path_note": "PRODUCT progress depends on HUMAN KERNEL work (US-010/030/050/051) and on the CABLE; this sprint is the last large AI-doable block of the control plane.",
+  "stories": [
+    {
+      "id": "US-070",
+      "title": "Heuristic locality scheduler (LaS / hypervisor-side)",
+      "epic": "E7 Locality",
+      "user_story": "As the system I want to reduce remote accesses with a deterministic heuristic (RF-09, RNF-03).",
+      "acceptance_criteria": [
+        "Given a workload with locality, When the scheduler is enabled, Then the locality rate (ion_dsm_access_total) improves measurably (A/B) in simulation/cluster."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": ["US-012"],
+      "work_attribution": "AI_ASSIST",
+      "spec": "ACCEPTED 2026-06-29 (US-070)",
+      "technical_tasks": [
+        {"id": "US-070-T1", "desc": "Demonstrate the A/B improvement of the locality rate with the scheduler enabled vs disabled (cmd/dsm-cluster or dsm-spike); record the evidence", "work_attribution": "AI", "status": "PENDING"},
+        {"id": "US-070-T2", "desc": "Scheduler test coverage >=80% + -race; verify spec<->code fidelity", "work_attribution": "AI", "status": "PENDING"},
+        {"id": "US-070-T3", "desc": "Review (MoE or human audit) + ISO evidence -> DONE", "work_attribution": "AI", "status": "PENDING"}
+      ],
+      "status_note": "Logic already SW_VALIDATED (dataplane/dsm/locality); this sprint formalizes it to DONE with the A/B demonstration."
+    },
+    {
+      "id": "US-080",
+      "title": "Drain/evict hooks + per-node health telemetry",
+      "epic": "E8 FT",
+      "user_story": "As an operator I want health telemetry and the ability to drain a node (RF-17, RF-25).",
+      "acceptance_criteria": [
+        "Given a node in the cluster, When its health is queried, Then signals are exposed (MCE/EDAC/SMART/thermal depending on availability) and a failure risk.",
+        "---",
+        "Given a requested drain, When it runs, Then the control plane orchestrates and audits the operation (the actual movement of pages/vCPU depends on the datapath, out of scope)."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": ["US-012"],
+      "work_attribution": "AI_ASSIST",
+      "spec": "ACCEPTED 2026-06-29 (US-080)",
+      "technical_tasks": [
+        {"id": "US-080-T1", "desc": "Complete per-node health telemetry in the agent (ECC/thermal/risk where the OS exposes it; honest defaults if not) -> ion_node_*", "work_attribution": "AI", "status": "PENDING"},
+        {"id": "US-080-T2", "desc": "Drain/evict orchestration in the backend (draining/evicted node state + audit); clearly mark that the actual movement is datapath", "work_attribution": "AI", "status": "PENDING"},
+        {"id": "US-080-T3", "desc": "Tests >=80% + -race; review + DONE (control-plane part)", "work_attribution": "AI", "status": "PENDING"}
+      ],
+      "status_note": "SW_PARTIAL: telemetry/audit exist; this sprint completes the CONTROL-PLANE part. The datapath drain (pages/vCPU) waits until the datapath (kernel) exists."
+    },
+    {
+      "id": "US-111",
+      "title": "Visual topology + page/vCPU heatmap (console)",
+      "epic": "E11 Console",
+      "user_story": "As an operator I want to see the topology and the location heatmap (RF-21, RF-24).",
+      "acceptance_criteria": [
+        "Given telemetry data, When I open the topology view, Then the page/vCPU heatmap is rendered in real time via SSE, with no external dependencies (vanilla)."
+      ],
+      "priority": "SHOULD",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": ["US-110"],
+      "work_attribution": "AI",
+      "spec": "ACCEPTED 2026-06-29 (US-111)",
+      "technical_tasks": [
+        {"id": "US-111-T1", "desc": "Topology view (nodes + roles) and locality/access heatmap per node in the console (vanilla SVG/canvas, SSE)", "work_attribution": "AI", "status": "PENDING"},
+        {"id": "US-111-T2", "desc": "Reuse the existing proxy/RBAC; tests of the data backend feeding the view + visual verification", "work_attribution": "AI", "status": "PENDING"},
+        {"id": "US-111-T3", "desc": "Review (MoE or human audit) + DONE", "work_attribution": "AI", "status": "PENDING"}
+      ],
+      "status_note": "New view on top of the US-110 console (same pattern: embedded vanilla UI + proxy + RBAC)."
+    }
+  ]
+}

@@ -1,69 +1,69 @@
-# ION Server — Makefile raíz (orquesta build/lint/test por subsistema)
-# Estructura: codigo/ (fuente) y documentacion/ (docs + gobierno).
+# ION Server — root Makefile (orchestrates build/lint/test per subsystem)
+# Layout: code/ (source) and docs/ (docs + governance).
 .PHONY: help validate deps-check proto lint build test race spike cluster rdma-test demo
 
 help:
 	@echo "Targets:"
-	@echo "  validate    valida los artefactos de gobierno (suite del contrato)"
-	@echo "  deps-check  invariante INV-3 (estático): codigo/dataplane no importa codigo/control-plane"
-	@echo "  build       compila el código Go (control-plane + simulación DSM)"
-	@echo "  test        ejecuta las pruebas Go (coherencia DSM, control-plane)"
-	@echo "  race        ejecuta las pruebas con el detector de carreras (-race)"
-	@echo "  lint        go vet + golangci-lint (si está instalado)"
-	@echo "  spike       ejecuta el spike de DSM en memoria (Gate 0, simulación)"
-	@echo "  cluster     ejecuta la DSM distribuida REAL (N nodos, transporte TCP)"
-	@echo "  rdma-test   DSM sobre RDMA verbs (lab: cgo+librdmacm+rxe; ION_RDMA_IP=<ip>)"
-	@echo "  demo        levanta 2 agentes + backend y muestra la vista agregada"
-	@echo "  NOTA: kmod/qemu (datapath real) requieren kernel-build + lab (post Gate 0)."
+	@echo "  validate    validates the governance artifacts (contract suite)"
+	@echo "  deps-check  invariant INV-3 (static): code/dataplane does not import code/control-plane"
+	@echo "  build       builds the Go code (control-plane + DSM simulation)"
+	@echo "  test        runs the Go tests (DSM coherence, control-plane)"
+	@echo "  race        runs the tests with the race detector (-race)"
+	@echo "  lint        go vet + golangci-lint (if installed)"
+	@echo "  spike       runs the in-memory DSM spike (Gate 0, simulation)"
+	@echo "  cluster     runs the REAL distributed DSM (N nodes, TCP transport)"
+	@echo "  rdma-test   DSM over RDMA verbs (lab: cgo+librdmacm+rxe; ION_RDMA_IP=<ip>)"
+	@echo "  demo        starts 2 agents + backend and shows the aggregated view"
+	@echo "  NOTE: kmod/qemu (real datapath) require kernel-build + lab (after Gate 0)."
 
-# Gobierno (suite del contrato) — operativo
+# Governance (contract suite) — operational
 validate:
-	cd documentacion/pmo/validation && python3 run_validation.py
+	cd docs/pmo/validation && python3 run_validation.py
 
-# Invariante INV-3 (regla de dependencia ESTÁTICA; fuente canónica: test_strategy.yaml,
-# 13_Plan_de_Pruebas). El INV-1 (independencia en RUNTIME: matar el plano de control
-# no afecta al huésped) es un e2e que queda PENDIENTE post-Gate-0; este target NO lo cubre.
+# Invariant INV-3 (STATIC dependency rule; canonical source: test_strategy.yaml,
+# 13_Plan_de_Pruebas). INV-1 (RUNTIME independence: killing the control plane
+# does not affect the guest) is an e2e test that stays PENDING after Gate 0; this target does NOT cover it.
 deps-check:
-	@! grep -rEn "control-plane" codigo/dataplane/ --include=*.go --include=*.c --include=*.h 2>/dev/null \
-		&& echo "OK: codigo/dataplane/ no depende de codigo/control-plane/" \
-		|| (echo "VIOLACION INV-3: codigo/dataplane/ importa codigo/control-plane/" && exit 1)
+	@! grep -rEn "control-plane" code/dataplane/ --include=*.go --include=*.c --include=*.h 2>/dev/null \
+		&& echo "OK: code/dataplane/ does not depend on code/control-plane/" \
+		|| (echo "INV-3 VIOLATION: code/dataplane/ importa code/control-plane/" && exit 1)
 
-# Código Go (lo construible en este entorno)
+# Go code (what is buildable in this environment)
 build:
-	cd codigo && go vet ./... && go build ./...
+	cd code && go vet ./... && go build ./...
 
 test:
-	cd codigo && go test ./...
+	cd code && go test ./...
 
-# Detector de carreras: el spike valida coherencia BAJO concurrencia (su razón de
-# ser), así que -race es obligatorio en CI. Requiere cgo (CGO_ENABLED=1 + un
-# compilador C; en Linux/CI viene por defecto).
+# Race detector: the spike validates coherence UNDER concurrency (its raison d'être,
+# so -race is mandatory in CI. Requires cgo (CGO_ENABLED=1 + a
+# C compiler; it ships by default on Linux/CI).
 race:
-	cd codigo && CGO_ENABLED=1 go test -race ./...
+	cd code && CGO_ENABLED=1 go test -race ./...
 
 spike:
-	cd codigo && go run ./cmd/dsm-spike -nodes 4 -pages 64 -ops 20000 -locality 0.9
+	cd code && go run ./cmd/dsm-spike -nodes 4 -pages 64 -ops 20000 -locality 0.9
 
-# DSM distribuida REAL (transporte TCP en loopback): coherencia bajo red real.
+# REAL distributed DSM (TCP transport over loopback): coherence over a real network.
 cluster:
-	cd codigo && go run ./cmd/dsm-cluster -nodes 4 -ops 2000
+	cd code && go run ./cmd/dsm-cluster -nodes 4 -ops 2000
 
-# DSM sobre RDMA verbs real (contrato FUTURO; ADR-009 hizo TCP/Ethernet el datapath
-# primario). Solo en el lab: requiere
-# cgo + librdmacm + un dispositivo RDMA (Soft-RoCE rxe o NIC). ION_RDMA_IP = IP del
-# netdev del dispositivo. El build por defecto/CI NO usa esta etiqueta.
+# DSM over real RDMA verbs (FUTURE contract; ADR-009 made TCP/Ethernet the datapath
+# primary). Lab only: requires
+# cgo + librdmacm + an RDMA device (Soft-RoCE rxe or NIC). ION_RDMA_IP = IP of the
+# device's netdev. The default build/CI does NOT use this tag.
 rdma-test:
-	cd codigo && CGO_ENABLED=1 ION_RDMA_IP=$(ION_RDMA_IP) go test -tags rdma -race -run RDMA ./dataplane/dsm/...
+	cd code && CGO_ENABLED=1 ION_RDMA_IP=$(ION_RDMA_IP) go test -tags rdma -race -run RDMA ./dataplane/dsm/...
 
-# Demo end-to-end del plano de control (agentes + backend) — no requiere lab
+# End-to-end demo of the control plane (agents + backend) — does not require the lab
 demo:
-	@cd codigo && bash ../codigo/tools/demo.sh
+	@cd code && bash ../code/tools/demo.sh
 
 proto:
-	@echo "TODO: buf generate (codigo/control-plane/proto) -> stubs gRPC Go/TS (requiere protoc; los tipos JSON ya están en proto/ion/v1/types.go)"
+	@echo "TODO: buf generate (code/control-plane/proto) -> gRPC Go/TS stubs (requires protoc; the JSON types already exist in proto/ion/v1/types.go)"
 
 lint:
-	cd codigo && go vet ./...
-	@cd codigo && if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run ./...; \
-		else echo "golangci-lint no instalado; solo go vet ejecutado (instálalo para el lint completo)"; fi
+	cd code && go vet ./...
+	@cd code && if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run ./...; \
+		else echo "golangci-lint not installed; only go vet was run (install it for full linting)"; fi
 	@echo "TODO (post Gate 0): eslint (console), checkpatch (dataplane/kmod)"

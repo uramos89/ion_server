@@ -1,0 +1,112 @@
+# stakeholder_register.yaml — ION Server (ISO 21500 communications)
+# Stakeholder register + RACI matrix per activity.
+# RACI: R=Responsible (executes) · A=Accountable (approver, single) · C=Consulted · I=Informed
+
+stakeholders:
+  - role: "Product Owner (PO)"
+    responsibility: "Defines the what/why; prioritizes the backlog (MoSCoW); approves specs (P7); decides Gate 0."
+    interest: alto
+    influence: alto
+  - role: "Scrum Master (Scrum agent + human facilitator)"
+    responsibility: "Orchestrates the Scrum+SDD+ISO process; maintains backlog/release/risks; ensures the gates are respected."
+    interest: alto
+    influence: medio
+  - role: "Senior kernel/KVM engineer (human)"
+    responsibility: "Leads DSM, vCPU, time and low-level correctness (x86-TSO)."
+    interest: alto
+    influence: alto
+  - role: "RDMA network engineer"
+    responsibility: "RDMA transport, InfiniBand/RoCE fabric, latency tuning."
+    interest: alto
+    influence: medio
+  - role: "Platform engineer (Go)"
+    responsibility: "Node agent, backend, observability (control plane)."
+    interest: medio
+    influence: medio
+  - role: "Frontend (React/TS)"
+    responsibility: "Web console (unified resources, topology, heatmap)."
+    interest: medio
+    influence: bajo
+  - role: "SRE / Lab"
+    responsibility: "Homogeneous HW lab, fabric, CI/CD, chaos."
+    interest: medio
+    influence: medio
+  - role: "QA"
+    responsibility: "Testing strategy, verification of acceptance criteria and invariants."
+    interest: medio
+    influence: medio
+  - role: "Legal / IP"
+    responsibility: "Freedom-to-operate opinion (US 10,853,119); IP."
+    interest: medio
+    influence: alto
+  - role: "ISO compliance officer"
+    responsibility: "Verifies ISO evidence (9001/25000/27001/42001/21500/29148)."
+    interest: medio
+    influence: medio
+  - role: "Sponsor / Business"
+    responsibility: "Funds the project; receives the Gate 0 go/no-go decision."
+    interest: alto
+    influence: alto
+
+raci_matrix:
+  # activity: {A: ..., R: [...], C: [...], I: [...]}
+  - activity: "Approve spec.md (the what/why)"
+    A: "Product Owner"
+    R: ["Product Owner"]
+    C: ["Senior kernel engineer", "Scrum Master", "ISO compliance officer"]
+    I: ["Team"]
+  - activity: "Technical plan (plan.md/tasks.md)"
+    A: "Senior kernel engineer"
+    R: ["Senior kernel engineer", "RDMA network engineer"]
+    C: ["Scrum Master", "QA"]
+    I: ["Product Owner"]
+  - activity: "Datapath implementation (DSM/vCPU/time)"
+    A: "Senior kernel engineer"
+    R: ["Senior kernel engineer", "RDMA network engineer"]
+    C: ["QA"]
+    I: ["Scrum Master"]
+  - activity: "Control-plane implementation (Go/console)"
+    A: "Platform engineer (Go)"
+    R: ["Platform engineer (Go)", "Frontend (React/TS)", "AI agents"]
+    C: ["Senior kernel engineer"]
+    I: ["Scrum Master"]
+  - activity: "PR review (human-in-the-loop gate)"
+    A: "Senior kernel engineer (datapath) / Platform engineer (control plane)"
+    R: ["Human reviewers from the area"]
+    C: []
+    I: ["Scrum Master"]
+  - activity: "Testing and acceptance verification (C1-C7)"
+    A: "QA"
+    R: ["QA", "AI agents"]
+    C: ["Senior kernel engineer"]
+    I: ["Product Owner"]
+  - activity: "Security (RBAC/TLS/inter-node encryption) — ISO 27001"
+    A: "Senior kernel engineer"
+    R: ["Platform engineer (Go)", "RDMA network engineer"]
+    C: ["ISO compliance officer"]
+    I: ["Product Owner"]
+  - activity: "Risk management (risk_register.yaml)"
+    A: "Scrum Master"
+    R: ["Scrum Master", "Risk owners"]
+    C: ["Product Owner"]
+    I: ["Sponsor / Business"]
+  - activity: "Freedom-to-operate opinion (US-002)"
+    A: "Legal / IP"
+    R: ["Legal / IP"]
+    C: ["Product Owner", "Senior kernel engineer"]
+    I: ["Sponsor / Business"]
+  - activity: "Gate 0 decision (go/no-go)"
+    A: "Product Owner"
+    R: ["Product Owner", "Sponsor / Business"]
+    C: ["Senior kernel engineer", "Legal / IP", "Scrum Master"]
+    I: ["Team"]
+  - activity: "HW lab / deployment"
+    A: "SRE / Lab"
+    R: ["SRE / Lab"]
+    C: ["RDMA network engineer"]
+    I: ["Scrum Master"]
+  - activity: "ISO conformity verification"
+    A: "ISO compliance officer"
+    R: ["ISO compliance officer", "Scrum Master"]
+    C: ["QA"]
+    I: ["Product Owner"]

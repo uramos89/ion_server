@@ -1,0 +1,39 @@
+{
+  "sprint": 1,
+  "type": "foundation",
+  "date": "2026-06-28",
+  "status": "DONE (partial closure)",
+  "summary": "Sprint 1 (Foundation) closed PARTIALLY. US-004 (versions+repo+CI) DONE. US-003 rewritten by ADR-009 (datapath over conventional WIRED Ethernet, WITHOUT RDMA) IN_PROGRESS/blocked: there are 2 VT-x nodes linked, but the HUMAN blocker US-003-T1 is pending (wire to a dedicated Ethernet switch, segregated management network) to measure latency over cable. US-002 (freedom-to-operate opinion) PENDING: human legal work not yet issued. Both blockers have work_attribution=HUMAN.",
+  "completed": ["US-004"],
+  "blocked": [
+    "US-003 — dedicated Ethernet cabling missing (US-003-T1, HUMAN). Under ADR-009 the datapath NO LONGER depends on RDMA NICs or an InfiniBand fabric (almost zero capex); the current lab measures over WiFi/VPN overlay, which is PROHIBITED for RNF-01. The Gate 0 latency must be measured over cable with tuned TCP (p50/p99/p999/max).",
+    "US-002 — legal opinion on patent US 10,853,119 not issued"
+  ],
+  "process_deviations": [
+    "PoC code was built (US-010/011/012/013/020/021/070/080/090/091/100, dataplane/bytedsm, dataplane/uffd) BEFORE passing Gate 0 and WITHOUT specs in ACCEPTED state, violating P4 (spec-first) and the gate-driven rule (constitution §2). Reason: correctness de-risking at the request of the Product Owner, in continuous-delivery mode. The result is valid (DSM coherence verified, including cross-host coherent memory with -race) but it does NOT replace the Gate 0 viability decision, which depends on LATENCY (RNF-01) measured over WIRED Ethernet with tuned TCP (ADR-009; RDMA out of budget/scope).",
+    "No per-sprint ceremonies have been held so far; this document regularizes the Sprint 1 retro."
+  ],
+  "what_went_well": [
+    "US-004 complete and verified (CI with build/test/race green).",
+    "Correctness de-risking very advanced: DSM Ivy/MSI + migration + false-sharing + locality + userfaultfd + cross-host coherent memory, with -race on lab hardware. (The RDMA/verbs transport built remains as a future portability bridge; the primary datapath moves to tuned TCP under ADR-009.)"
+  ],
+  "what_to_improve": [
+    "Return to gate-driven order: do not write more product code without a spec in ACCEPTED state.",
+    "Separate 'de-risking in software' (correctness) from 'product' (post-Gate 0)."
+  ],
+  "actions": [
+    {"id": "ACT-01", "description": "Wire the 2 nodes to a dedicated Ethernet switch (segregated management network) to close US-003-T1 and measure page-fetch latency (RNF-01) over cable with tuned TCP (p50/p99/p999/max). Under ADR-009 RDMA NICs are NO LONGER required (almost zero capex).", "assigned_to": "SRE/Hardware (HUMAN)", "status": "PENDING"},
+    {"id": "ACT-02", "description": "Issue the freedom-to-operate opinion on US 10,853,119 (US-002)", "assigned_to": "Legal (HUMAN)", "status": "PENDING"},
+    {"id": "ACT-03", "description": "Regularize P4: draft/approve ACCEPTED specs for the PoC code already written", "assigned_to": "Product Owner + kernel engineer (HUMAN)", "status": "PENDING"},
+    {"id": "ACT-04", "description": "Stabilize node1 power (abrupt outages) with a UPS/reliable outlet", "assigned_to": "Infra (HUMAN)", "status": "PENDING"},
+    {"id": "ACT-05", "description": "Realign the ACCEPTED spec 001-dsm-derisk-spike with ADR-009: rewrite FR-003 (RDMA->Ethernet tuned TCP), AS-1/AS-3, edge cases, success criteria §7 and key entities §8, plus plan.md (§2/§3.1/§4/§5) and tasks.md (T1); re-register ACCEPTED by the PO. PRECONDITION P4 for coding US-001-T1/US-003-T3. NOTE: it is DIFFERENT from ACT-03 (which covers only the PoC code ALREADY written); here an architectural decision is realigned over Gate 0 code NOT YET written.", "assigned_to": "Product Owner (HUMAN) + datapath architect", "status": "DONE", "done_note": "Realigned and re-ACCEPTED 2026-06-28 after ADR-009 (technical confirmation by the kernel engineer remains pending as a 2nd P7/P8 control)."}
+  ],
+  "metrics": {
+    "committed_sp": 13,
+    "completed_sp": 3,
+    "predictability": 0.23,
+    "team_happiness": null,
+    "spec_fidelity_deviations": "PoC work outside spec (see process_deviations)"
+  },
+  "gate0_status": "NOT passed. Correctness (C3) = GO in software (incl. cross-host). Latency/viability (RNF-01 recalibrated by ADR-009) = PENDING: must be measured over WIRED Ethernet with tuned TCP (slowdown<=5x + p99/p999/max + hit-rate>=99.2%); WiFi/VPN overlay is not valid. TDP MMU viability = PENDING (kmod not written). Legal opinion = PENDING. Go/no-go decision deferred until US-003 (cabling) + US-002 are closed."
+}

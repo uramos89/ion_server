@@ -1,0 +1,26 @@
+{
+  "sprint": 14,
+  "status": "DONE",
+  "sprint_goal": "Reduction of DSM TCP messages: invalidation batching (US-016) + PTP for physical clock alignment (US-042)",
+  "sprint_outcome": "S14-001 DONE: BatchWrite + Home.WriteBatch — 3× message reduction (6 Invalidate → 2 BatchInvalidate per epoch). S14-002 SW_PARTIAL: ptp4l installed and converging on the 3 nodes (one grandmaster and two slaves), software offset ~100-600µs; sub-µs requires S8-004 (Ethernet cable).",
+  "stories": [
+    {
+      "id": "S14-001",
+      "title": "US-016: Invalidation batching/fusion over TCP (BatchWrite)",
+      "status": "DONE",
+      "story_points": 5,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTED 2026-07-01. Changes: (1) protocol/protocol.go: BatchInvalidate Kind + EncodePages/DecodePages (int32 LE). (2) dataplane/dsm/directory/directory.go: WriteOp struct + Home.WriteBatch(ops []WriteOp, inv func(sharer,pages)) — acquires ownerLocks in ascending order (no deadlock), updates values, collects sharer→pages, calls inv() while holding the locks (coherence guaranteed). (3) dsm.go: WritePair struct + BatchWrite(pairs []WritePair) — groups by anchor; for anchor==self+owner it uses WriteBatch with batchSendInval(); falls back to individual Write() for remote-anchor or migrated cases. BatchedInvalidSend metric in Metrics. Receives BatchInvalidate in handle() (sharer side). Test TestBatchWriteCoherenceAndMessageReduction: 3 pages × 2 sharers = 6 individual messages → 2 BatchInvalidate messages (one per sharer). 3× reduction. go test ./dataplane/dsm/... → all PASS. go vet ./... clean.",
+      "priority": "SHOULD"
+    },
+    {
+      "id": "S14-002",
+      "title": "US-042: PTP (linuxptp) to align physical clocks",
+      "status": "SW_PARTIAL",
+      "story_points": 5,
+      "work_attribution": "AI_ASSIST",
+      "notes": "IMPLEMENTED 2026-07-01. Software PTP synchronization (linuxptp) on the 3 lab nodes: one grandmaster node and two slaves, dedicated network, software-only timestamping (no hardware clock on the interfaces used). Measured offset ~100–600 µs; the sub-µs range requires Ethernet cable and a NIC with hardware support.",
+      "priority": "SHOULD"
+    }
+  ]
+}

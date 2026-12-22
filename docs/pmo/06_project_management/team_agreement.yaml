@@ -1,0 +1,22 @@
+# team_agreement.yaml — AI-intensive model with human-in-the-loop gates
+model: ai_intensive_with_gates
+work_attribution:                # constitution.md P7/P8
+  human_leads:
+    - "Low-level correctness and consistency (DSM, atomics, x86-TSO, TLB)"
+    - "Strategic decisions: the 'what' and the 'why' (approval of spec.md)"
+    - "Negotiation with stakeholders; high ambiguity"
+    - "Review of EVERY AI-generated PR (quality gate)"
+  ai_executes:
+    - "Control plane and console (Go/React): high-volume structured code"
+    - "Telemetry, exporters, repetitive tests, scaffolding"
+    - "Backlog refinement (completing missing SP/Gherkin from context)"
+    - "Documentation generation and meeting summaries"
+  ai_assist:
+    - "Datapath subsystems where a human leads and the AI proposes (mandatory review)"
+gates:
+  - "No AI PR is merged without human approval (P8)."
+  - "The backlog of unreviewed PRs is treated as WIP that slows the sprint."
+  - "spec.md remains PROPOSED until human approval (P7)."
+token_budgeting:
+  policy: "Token budget per sprint for complex AI tasks (compute capacity = sprint capacity)."
+  human_review_capacity_is_the_bottleneck: true

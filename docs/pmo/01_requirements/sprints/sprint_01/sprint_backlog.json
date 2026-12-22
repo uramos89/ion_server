@@ -1,0 +1,120 @@
+{
+  "sprint": 1,
+  "type": "foundation",
+  "start_date": "2026-06-23",
+  "end_date": "2026-06-27",
+  "date_note": "Dates reconciled (previously 2026-06-29..07-03, future and inconsistent with the closing retro dated 2026-06-28). The foundation work took place outside a formal timebox (see retro process_deviations); these dates reflect the real window before the PARTIAL close and the retro (2026-06-28).",
+  "sprint_goal": "Foundation ready for Gate 0: HW lab operational, pinned versions + repo structure, and freedom-to-operate opinion.",
+  "capacity_sp": 13,
+  "committed_sp": 13,
+  "stories": [
+    {
+      "id": "US-004",
+      "title": "Version pinning (LTS kernel/QEMU) and repo structure",
+      "epic": "E0 De-risk",
+      "user_story": "As a team I want to pin the kernel/QEMU and the monorepo structure for a stable and reproducible build target (clean-room).",
+      "acceptance_criteria": [
+        "Given an LTS kernel and a target QEMU are chosen, When code/tools/versions.env and the repo layout are created, Then CI builds the subsystems against those exact versions."
+      ],
+      "priority": "MUST",
+      "story_points": 3,
+      "status": "DONE",
+      "dependencies": [],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": 1,
+      "technical_tasks": [
+        {
+          "id": "US-004-T1",
+          "desc": "Define LTS kernel + target QEMU in code/tools/versions.env",
+          "status": "DONE"
+        },
+        {
+          "id": "US-004-T2",
+          "desc": "Create the monorepo layout (code/dataplane/control-plane/console/...)",
+          "status": "DONE"
+        },
+        {
+          "id": "US-004-T3",
+          "desc": "Configure base CI (lint+build per subsystem)",
+          "status": "DONE"
+        }
+      ],
+      "status_note": "versions.env aligned, repo layout and CI (build/test/race) operational"
+    },
+    {
+      "id": "US-003",
+      "title": "Lab setup (conventional wired Ethernet, NO RDMA NICs)",
+      "epic": "E0 De-risk",
+      "user_story": "As an SRE I want a lab of 2+ nodes with VT-x/EPT connected by dedicated WIRED Ethernet (segregated management network) to run the spike and measure the Gate 0 latency over real transport; the datapath uses tuned TCP over conventional NICs (ADR-009), NOT RDMA.",
+      "acceptance_criteria": [
+        "Given RDMA is discarded (ADR-009), When the nodes are cabled to a dedicated Ethernet switch with the segregated management network, Then the 4 KiB page-fetch is measured OVER CABLE (not WiFi/VPN overlay), reporting p50/p99/p999/maximum."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": [],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": 1,
+      "technical_tasks": [
+        {
+          "id": "US-003-T1",
+          "desc": "Cable 2+ nodes to a dedicated Ethernet switch + segregated management network",
+          "status": "PENDING",
+          "attribution": "HUMAN"
+        },
+        {
+          "id": "US-003-T2",
+          "desc": "NIC/kernel tuning (IRQ affinity, RSS/XPS, coalescing off, MTU evaluated)",
+          "status": "PENDING",
+          "attribution": "AI_ASSIST"
+        },
+        {
+          "id": "US-003-T3",
+          "desc": "BASELINE measurement of the transport over the WIRED lab: p50/p99/p999/max of the 4 KiB page-fetch. The IMPLEMENTATION of the tuned TCP transport (persistent pool + binary framing + NoDelay + sync.Pool) is the canonical task US-001-T1 (FR-003); here we only execute/instrument the baseline. Prerequisite: US-003-T1 (cable). The transport SP is NOT counted twice: US-003 = foundation/lab, US-001 = Gate 0 spike.",
+          "status": "PENDING",
+          "attribution": "AI"
+        },
+        {
+          "id": "US-003-T4",
+          "desc": "(Optional) AF_XDP zero-copy if a syscall ceiling is measured over the tuned TCP",
+          "status": "PENDING",
+          "attribution": "AI"
+        }
+      ],
+      "status_note": "Revised by ADR-009: conventional WIRED Ethernet instead of RDMA/InfiniBand NICs. HUMAN blocker: cabling + switch (US-003-T1). The rest (tuning + tuned TCP + measurement) is AI."
+    },
+    {
+      "id": "US-002",
+      "title": "Freedom-to-operate opinion (US 10,853,119)",
+      "epic": "E0 De-risk",
+      "user_story": "As an organization I want a legal freedom-to-operate opinion to mitigate the patent risk before investing in implementation.",
+      "acceptance_criteria": [
+        "Given the clean-room design is documented, When the legal area reviews the claims of US 10,853,119, Then it issues a written opinion (free / license / redesign)."
+      ],
+      "priority": "MUST",
+      "story_points": 2,
+      "status": "PENDING",
+      "dependencies": [],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": 1,
+      "technical_tasks": [
+        {
+          "id": "US-002-T1",
+          "desc": "Collect the claims of US 10,853,119",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "US-002-T2",
+          "desc": "Document the clean-room design claim by claim",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "US-002-T3",
+          "desc": "Obtain a written opinion from the legal area",
+          "status": "BLOCKED"
+        }
+      ],
+      "status_note": "legal opinion not issued (HUMAN/legal)"
+    }
+  ]
+}
