@@ -184,6 +184,10 @@ The architecture was designed as *clean-room* on modern foundations and uses Gia
 
 Patents exist in this field, for example **US 10,853,119** ("GiantVM for resource aggregation"). An open-source license **neither grants nor removes third-party rights**: whoever uses or deploys these ideas is responsible for assessing their own freedom to operate. The project documents this risk (ADR-002, risk 6) and **is not legal advice**.
 
+## Paper
+
+A short position-and-design paper on the thesis behind the project (software DSM without RDMA) is in [`paper/`](paper/) in English ([PDF](paper/main.pdf)) and Spanish ([PDF](paper/main_es.pdf)). It reports no performance measurements.
+
 ## License
 
 [Apache License 2.0](LICENSE). See also [`NOTICE`](NOTICE).

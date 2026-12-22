@@ -1,0 +1,179 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,booktabs,amsmath,hyperref,enumitem}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\setlist{itemsep=2pt,topsep=3pt}
+
+\title{\textbf{Software-Defined Servers Without RDMA:}\\
+A Position and Design for Distributed Shared Memory over Commodity Ethernet\\
+in Reverse Virtualization}
+\author{ION Server authors}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Reverse (many-to-one) virtualization presents $N$ physical machines as one virtual machine to an unmodified guest operating system. Prior work and commercial products have assumed low-latency interconnects such as RDMA, because the dominant cost is the coherence traffic of a software distributed shared memory (DSM). We argue the opposite position: a \emph{bounded} but useful class of workloads can be served by a software DSM running over tuned TCP on commodity Ethernet, \emph{provided} that the design attacks the \emph{frequency} of remote page faults rather than their per-fault cost, and provided that viability is judged by amortized latency with tail percentiles instead of micro-benchmarks. We present the design of ION Server, an open research prototype that follows this position: two strictly independent planes, an Ivy/MSI write-invalidate protocol with fixed page anchors and ownership migration, a pluggable transport, and locality as a first-class metric. We give an analytic viability model, state falsifiable acceptance criteria, and separate what is verified today (protocol correctness tests, passing in continuous integration) from what is not (kernel datapath, performance on real workloads). We make no performance claims.
+\end{abstract}
+
+\section{Introduction}
+Classical virtualization splits one physical server into many virtual machines. \emph{Reverse} virtualization does the opposite: it aggregates the CPUs, memory and I/O of several nodes into a single virtual machine, so that an unmodified Linux guest sees the \emph{sum} of the resources (\texttt{nproc}, \texttt{/proc/meminfo}). This ``software-defined server'' lets a monolithic application use more memory or cores than any single node offers, without being rewritten.
+
+The idea is not new. GiantVM is an open-source Type-II distributed hypervisor built on QEMU/KVM with a DSM based on the Ivy protocol~\cite{giantvm20,giantvm22}; TidalScale and ScaleMP vSMP are commercial products. These systems share a premise: the interconnect is fast. RDMA over InfiniBand or RoCE gives one-sided remote reads in a few microseconds and offloads the remote CPU, and the cost of a remote page fault is the quantity everyone tries to minimize.
+
+\paragraph{Thesis.} \emph{A software DSM running over tuned TCP on commodity Ethernet can make reverse virtualization viable for a bounded class of workloads---those partitionable by node with coarse-grained sharing---if the design minimizes the remote-fault rate rather than the per-fault cost, and if viability is judged on amortized latency with tail percentiles.}
+
+The thesis is deliberately conditional. It does not claim that commodity Ethernet matches RDMA; it claims that the \emph{architecture}, not the wire, decides viability for a specific workload class, and that this claim is testable. The motivation is practical: RDMA hardware is often outside the budget of the laboratories and small organizations that could benefit from aggregation.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A precise statement of the thesis, its scope and its non-goals (Section~\ref{sec:scope}).
+\item A design that follows from it: independent data and control planes, an Ivy/MSI protocol with fixed anchors and governed ownership migration, a pluggable transport, and a locality scheduler (Section~\ref{sec:design}).
+\item An analytic amortized-latency model with the hit-rate each target slowdown requires (Section~\ref{sec:model}).
+\item Falsifiable acceptance criteria that decide whether the thesis survives (Section~\ref{sec:eval}).
+\item An honest account of the evidence: what is verified, what is not (Section~\ref{sec:status}).
+\end{enumerate}
+
+\section{Background and Related Work}
+\paragraph{Shared virtual memory.} Li and Hudak's Ivy~\cite{ivy89} introduced page-granularity coherence with a write-invalidate protocol and distributed page managers. Munin~\cite{munin91} and TreadMarks~\cite{treadmarks96} relaxed consistency to mitigate false sharing, at the price of requiring programs to use synchronization primitives.
+
+\paragraph{Reverse hypervisors.} GiantVM~\cite{giantvm20} aggregates nodes under QEMU/KVM, forwards interrupts and I/O, and provides a DSM; its follow-up studies DSM-aware optimizations~\cite{giantvm22}. Commercial systems (TidalScale, ScaleMP vSMP) pursue the same goal at product level. The field is also dense in intellectual property; for instance, US patent 10,853,119 is titled ``GiantVM for resource aggregation''~\cite{patent}. A license for source code does not grant or remove patent rights, so any use of these ideas requires an independent freedom-to-operate assessment; this paper is not legal advice.
+
+\paragraph{Consistency floor.} An unmodified guest assumes hardware cache coherence and exposes no acquire/release API to the hypervisor, so the DSM cannot relax below the x86-TSO model~\cite{x86tso}. This rules out lazy-release-style multi-writer protocols as a base design.
+
+\section{Thesis, Scope and Non-Goals}\label{sec:scope}
+\paragraph{In scope.} Workloads that can be partitioned by node and that share memory at coarse granularity: in-memory analytics, batch HPC, and datasets larger than a single node's memory.
+
+\paragraph{Out of scope.} Fine-grained write-shared workloads: global locks, hot counters, OLTP engines, concurrent shared data structures, and the guest scheduler's own shared state. Each shared access is a network round trip of tens of microseconds, and such workloads cannot reach the required hit-rate (Section~\ref{sec:model}). The thesis predicts, and accepts, that these workloads fail.
+
+\paragraph{Non-goals.} Matching RDMA latency; claiming general-purpose speed-ups; claiming novelty for the coherence protocol itself.
+
+\section{Design}\label{sec:design}
+\subsection{Two independent planes}
+The \emph{data plane} (memory coherence, virtual CPUs, interrupt and I/O forwarding, time) never depends on the \emph{control plane} (agents, backend, console, metrics). Killing the control plane must not affect the guest. The repository enforces a static rule: no package of the data plane imports the control plane. A runtime check of the same invariant is planned but not yet performed.
+
+\subsection{Coherence protocol}
+Pages are $4$~KiB. Each page has a fixed \emph{anchor} node (page index modulo $N$) that serializes accesses to the page and holds its copyset. The protocol is Ivy/MSI with write-invalidate; its messages include read and write requests, an atomic read-modify-write request, an ownership grant and an invalidation. A write is granted only after all other copies are invalidated. Serialization per page at the anchor gives a total order per page, hence coherence at least as strong as sequential consistency per page.
+
+\subsection{Pluggable transport}
+Coherence is agnostic to the transport behind a narrow interface. The primary transport is the operating system's TCP, tuned with persistent pooled connections per peer, binary length-prefixed framing (no text encoding of page payloads), \texttt{TCP\_NODELAY} and buffer pooling; an in-memory transport serves deterministic tests; an RDMA-verbs transport exists behind a build tag as a portability bridge and a future contract. Medium-specific accelerators (AF\_XDP, busy polling) are optional and never assumed. Kernel-bypass stacks such as DPDK were rejected for the data path because busy polling would consume cores that a hypervisor must cede to the guest.
+
+\subsection{Locality as a first-class metric}
+The central lever is the \emph{remote-fault rate}. The anchor aggregates accesses per page; when one remote node dominates, the locality scheduler recommends handing ownership to it, and the system performs an atomic handoff (value and copyset), governed by a cooldown to avoid ownership ping-pong. A false-sharing detector observes writer alternation per page. Planned policies include proactive replication of read-mostly pages, batching of invalidations outside the critical lock, one-round-trip forwarding when anchor and owner differ, and sub-page twin/diff against false sharing.
+
+\section{Viability Model}\label{sec:model}
+This section derives, step by step, the two formulas used to judge viability, so that every number in the tables can be reproduced by hand.
+
+\subsection{Quantities}
+Every memory access of the guest is either \emph{local} (the page is already on the node that runs the vCPU) or \emph{remote} (the page must first be fetched over the network, a remote page fault). We use three quantities:
+\begin{itemize}
+\item $t_\ell$: time of a local access (about $0.1\,\mu$s, the order of magnitude of DRAM).
+\item $t_r$: time of a remote access, that is, the whole page fetch (assumed $50\,\mu$s for tuned TCP).
+\item $h$: the \emph{hit-rate}, the fraction of accesses that are local, with $0\le h\le 1$. The remaining fraction $1-h$ is the \emph{miss-rate}.
+\end{itemize}
+
+\subsection{Average latency}
+Of every 100 accesses, $100\,h$ cost $t_\ell$ and $100\,(1-h)$ cost $t_r$. The average time per access is the weighted mean of the two costs, where each weight is how often that case happens:
+\begin{equation}
+\bar t = h\,t_\ell + (1-h)\,t_r. \label{eq:avg}
+\end{equation}
+The \emph{slowdown} $S$ compares this average with an all-local machine, so we divide by $t_\ell$ and write $\rho = t_r/t_\ell$ for the ratio between remote and local cost:
+\begin{equation}
+S=\frac{\bar t}{t_\ell}=h+(1-h)\,\rho,\qquad \rho=\frac{t_r}{t_\ell}. \label{eq:slow}
+\end{equation}
+With the assumed values, $\rho = 50/0.1 = 500$: one remote access costs as much as 500 local ones.
+
+\subsection{Worked example}
+Take $h=0.99$ (1 access in 100 is remote). Then $S = 0.99 + 0.01\times 500 = 0.99+5 = 5.99\approx 6\times$. Although 99\% of accesses are local, the 1\% that are remote contribute $5$ of the $5.99$ units of cost: the average is dominated by the rare remote accesses. With $h=0.999$ the same computation gives $0.999+0.001\times500=1.499\approx1.5\times$. This is how the rows of Table~\ref{tab:amort} are obtained.
+
+\subsection{Solving for the required hit-rate}
+Design goals are stated the other way around: ``the slowdown must not exceed $S$; how local must the workload be?'' Starting from Eq.~\eqref{eq:slow}, subtract 1 from both sides and use $h-1=-(1-h)$:
+\begin{equation}
+S-1 = h-1+(1-h)\rho = (1-h)(\rho-1).
+\end{equation}
+The extra cost $S-1$ over the ideal is thus the miss-rate times $\rho-1$ (a remote access costs $\rho$ units instead of $1$, so each miss adds $\rho-1$). Solving for the miss-rate and then for $h$:
+\begin{equation}
+1-h=\frac{S-1}{\rho-1}\quad\Longrightarrow\quad h \;\ge\; 1-\frac{S-1}{\rho-1}. \label{eq:hit}
+\end{equation}
+The inequality appears because a higher hit-rate only lowers the slowdown. Equivalently, the largest \emph{tolerable} miss-rate is $(S-1)/(\rho-1)$.
+
+\subsection{Second worked example}
+For the target $S=5$ and $\rho=500$: $1-h \le 4/499 \approx 0.0080$, so $h\ge 99.2\%$. In plain terms, at most about one access in 125 may be remote. For $S=2$ the bound is $1/499\approx0.2\%$, one remote access in 500. Doubling the tolerance to $S=10$ only relaxes it to $9/499\approx1.8\%$. The remote cost $\rho$ enters in the denominator: the more expensive a remote access is, the closer to 100\% the hit-rate must be, which is why Tables~\ref{tab:amort} and~\ref{tab:req} are so demanding.
+
+\begin{table}[h]
+\centering
+\caption{Amortized latency for $t_\ell=0.1\,\mu$s and an \emph{assumed} $t_r=50\,\mu$s. The value of $t_r$ is an estimate for tuned TCP on commodity hardware, not a measurement.}\label{tab:amort}
+\begin{tabular}{rrr}
+\toprule
+Hit-rate $h$ & $\bar t$ ($\mu$s) & Slowdown $S$ \\
+\midrule
+95.0\% & 2.60 & 26.0$\times$ \\
+99.0\% & 0.60 & 6.0$\times$ \\
+99.2\% & 0.50 & 5.0$\times$ \\
+99.9\% & 0.15 & 1.5$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Hit-rate required for a target slowdown, by remote latency (assumed values, $t_\ell=0.1\,\mu$s).}\label{tab:req}
+\begin{tabular}{rrrr}
+\toprule
+ & $S=2$ & $S=5$ & $S=10$ \\
+\midrule
+$t_r=30\,\mu$s & 99.67\% & 98.66\% & 96.99\% \\
+$t_r=50\,\mu$s & 99.80\% & 99.20\% & 98.20\% \\
+$t_r=100\,\mu$s & 99.90\% & 99.60\% & 99.10\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Reading the model.} Because $t_r/t_\ell$ is in the hundreds, the only term that scales is $1-h$. Without RDMA, a target slowdown of $5\times$ needs $h\ge 99.2\%$ at $t_r=50\,\mu$s. This is why the thesis restricts scope to workloads with coarse sharing, and why locality, not transport tuning, is the main engineering effort. The model is intentionally simple: it uses means, ignores queueing at the anchor, and treats $t_r$ as a constant. Those omissions are addressed in Section~\ref{sec:limits}.
+
+\section{Falsifiable Acceptance Criteria}\label{sec:eval}
+The thesis is accepted only if a two-node, \emph{wired} Ethernet experiment (wireless or overlay links are excluded for the viability number) satisfies all of the following; otherwise it is rejected or reformulated:
+\begin{enumerate}
+\item \textbf{Correctness:} Ivy/MSI coherence across hosts under concurrency, with no lost updates.
+\item \textbf{Transport latency:} page-fetch of 4~KiB with persistent binary TCP, reference $p_{50}\le 60\,\mu$s, \emph{and} $p_{99}$, $p_{99.9}$ and the maximum reported together with the loss-handling policy.
+\item \textbf{Composite viability (decisive):} mean slowdown $\le 5\times$ and a bounded $p_{99}$, measured on a workload \emph{with contention}, with a sustained hit-rate $\ge 99.2\%$ at $t_r=50\,\mu$s.
+\item \textbf{CPU cost:} CPU spent serving pages is discounted from the CPU offered to the guest.
+\item \textbf{Workload honesty:} fine-grained write-shared workloads are declared out of scope.
+\end{enumerate}
+If (1) and (3) are not met on a realistic target workload, the alternatives are a Type-I design, licensing existing intellectual property, or requiring RDMA hardware, before investing further.
+
+\section{What Is Verified and What Is Not}\label{sec:status}
+\paragraph{Verified (continuous integration, GitHub Actions, December 2026).} The CI workflow runs \texttt{go vet} and the tests of the DSM packages (protocol, directory, transport, locality, false-sharing detection, simulation), the byte-granularity DSM, the page server, the I/O packages, the node agent, the metrics exporter, the type contract and the internal packages; the DSM packages also run under the Go race detector. These results support criterion (1) in-process and in loopback; they say nothing about performance.
+
+\paragraph{Not working.} Three packages do not compile in the current snapshot (the control-plane backend, the backend binary and the VM launcher) because of undefined references, and the user-space page-fault package fails its test in the CI environment (it needs kernel privileges). These are defects, documented in the repository.
+
+\paragraph{Not implemented.} Guest-memory interception at EPT level, interrupt and I/O forwarding, cross-node time synchronization, aggregated ACPI/SMBIOS presentation and guest boot exist only as skeletons. \emph{No performance measurement on a real workload exists,} and none is reported here. The project's own reports mention two-node laboratory runs; they are not reproduced in this paper and are not used as evidence.
+
+\section{Limitations and Threats}\label{sec:limits}
+\begin{itemize}
+\item \textbf{Mean versus tail.} A single TCP loss triggers retransmission that may cost hundreds of milliseconds under the default minimum retransmission timeout; a mean-based model hides it. Hence criterion (2) requires tail percentiles and a loss policy.
+\item \textbf{Latency and coherence are not orthogonal.} A write serializes under the per-page anchor lock; tuning the wire does not parallelize that point.
+\item \textbf{Forced single writer.} Under x86-TSO without multi-writer protocols, every alternation of writers is a full ownership handoff, and migration can induce ping-pong; a cooldown mitigates but does not eliminate it.
+\item \textbf{CPU.} Two-sided transfer makes the owner spend CPU serving pages, and busy polling would consume cores; both reduce the aggregated CPU offered to the guest.
+\item \textbf{Not NUMA.} Two machines form a distributed system, not a NUMA machine. Synthesized topology may be ignored by an unmodified guest.
+\item \textbf{Security.} Pages travel in clear over the dedicated segment; encryption is not addressed.
+\item \textbf{Assumed constants.} $t_r$ and $t_\ell$ are estimates; Tables 1--2 are conditional on them.
+\item \textbf{Intellectual property.} Patents in this field remain a risk independent of the license of this software.
+\end{itemize}
+
+\section{Conclusion}
+We have argued that, for a bounded class of workloads, the architecture of a software DSM---not the speed of the wire---decides whether reverse virtualization is viable, and that this can be tested with a small set of falsifiable criteria on commodity Ethernet. The prototype supports the protocol-correctness part of the argument; the performance part remains open, and we have stated exactly what would refute it.
+
+\begin{thebibliography}{9}
+\bibitem{giantvm20} J.~Zhang, Z.~Ding, Y.~Chen, X.~Jia, B.~Yu, Z.~Qi, H.~Guan. GiantVM. In \emph{Proc. 16th ACM SIGPLAN/SIGOPS Int. Conf. on Virtual Execution Environments (VEE)}, 2020. doi:10.1145/3381052.3381324.
+\bibitem{giantvm22} X.~Jia, J.~Zhang, B.~Yu, X.~Qian, Z.~Qi, H.~Guan. GiantVM: A Novel Distributed Hypervisor for Resource Aggregation with DSM-aware Optimizations. \emph{ACM Trans. Archit. Code Optim.}, 2022. doi:10.1145/3505251.
+\bibitem{ivy89} K.~Li, P.~Hudak. Memory coherence in shared virtual memory systems. \emph{ACM Trans. Comput. Syst.}, 7(4), 1989. doi:10.1145/75104.75105.
+\bibitem{munin91} J.~B. Carter, J.~K. Bennett, W.~Zwaenepoel. Implementation and performance of Munin. In \emph{Proc. 13th ACM Symp. on Operating Systems Principles (SOSP)}, 1991. doi:10.1145/121132.121159.
+\bibitem{treadmarks96} C.~Amza, A.~L. Cox, S.~Dwarkadas, P.~Keleher, H.~Lu, R.~Rajamony. TreadMarks: Shared memory computing on networks of workstations. \emph{Computer}, 1996. doi:10.1109/2.485843.
+\bibitem{x86tso} P.~Sewell, S.~Sarkar, S.~Owens, F.~Zappa~Nardelli, M.~O. Myreen. x86-TSO: a rigorous and usable programmer's model for x86 multiprocessors. \emph{Commun. ACM}, 2010. doi:10.1145/1785414.1785443.
+\bibitem{patent} US Patent 10,853,119, ``GiantVM for resource aggregation.'' (Title confirmed on Google Patents; status and claims not verified by the authors.)
+\end{thebibliography}
+\end{document}

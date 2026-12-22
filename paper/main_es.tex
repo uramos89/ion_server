@@ -1,0 +1,181 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern,microtype,booktabs,amsmath,hyperref,enumitem}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\setlist{itemsep=2pt,topsep=3pt}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+
+\title{\textbf{Servidores definidos por software sin RDMA:}\\
+Postura y diseño de memoria compartida distribuida sobre Ethernet comercial\\
+en virtualización inversa}
+\author{Autores de ION Server}
+\date{diciembre de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+La virtualización inversa (de muchos a uno) presenta $N$ máquinas físicas como una sola máquina virtual a un sistema operativo invitado sin modificar. Los trabajos previos y los productos comerciales han supuesto interconexiones de baja latencia como RDMA, porque el costo dominante es el tráfico de coherencia de una memoria compartida distribuida (DSM) por software. Aquí sostenemos la postura contraria: una clase \emph{acotada} pero útil de cargas de trabajo puede atenderse con una DSM por software sobre TCP afinado en Ethernet comercial, \emph{siempre que} el diseño ataque la \emph{frecuencia} de los fallos de página remotos y no su costo por fallo, y \emph{siempre que} la viabilidad se juzgue por la latencia amortizada con percentiles de cola y no con micro-benchmarks. Presentamos el diseño de ION Server, un prototipo de investigación abierto que sigue esta postura: dos planos estrictamente independientes, un protocolo Ivy/MSI con invalidación en escritura, anclas de página fijas y migración de propiedad, un transporte intercambiable y la localidad como métrica de primer orden. Damos un modelo analítico de viabilidad, enunciamos criterios de aceptación falsables y separamos lo que hoy está verificado (pruebas de corrección del protocolo, que pasan en integración continua) de lo que no (ruta de datos en el kernel, rendimiento en cargas reales). No hacemos afirmaciones de rendimiento.
+\end{abstract}
+
+\section{Introducción}
+La virtualización clásica divide un servidor físico en muchas máquinas virtuales. La virtualización \emph{inversa} hace lo contrario: agrega las CPU, la memoria y la E/S de varios nodos en una sola máquina virtual, de modo que un invitado Linux sin modificar ve la \emph{suma} de los recursos (\texttt{nproc}, \texttt{/proc/meminfo}). Este ``servidor definido por software'' permite que una aplicación monolítica use más memoria o núcleos que los de cualquier nodo individual, sin reescribirla.
+
+La idea no es nueva. GiantVM es un hipervisor distribuido de tipo II, de código abierto, construido sobre QEMU/KVM con una DSM basada en el protocolo Ivy~\cite{giantvm20,giantvm22}; TidalScale y ScaleMP vSMP son productos comerciales. Estos sistemas comparten una premisa: la interconexión es rápida. RDMA sobre InfiniBand o RoCE ofrece lecturas remotas unilaterales en pocos microsegundos y descarga a la CPU remota, y el costo de un fallo de página remoto es la cantidad que todos intentan minimizar.
+
+\paragraph{Tesis.} \emph{Una DSM por software sobre TCP afinado en Ethernet comercial puede hacer viable la virtualización inversa para una clase acotada de cargas de trabajo---las particionables por nodo y con compartición de grano grueso---si el diseño minimiza la tasa de fallos remotos y no el costo por fallo, y si la viabilidad se juzga con latencia amortizada y percentiles de cola.}
+
+La tesis es condicional a propósito. No afirma que Ethernet comercial iguale a RDMA; afirma que la \emph{arquitectura}, y no el cable, decide la viabilidad para una clase específica de cargas, y que esta afirmación es comprobable. La motivación es práctica: el hardware RDMA suele quedar fuera del presupuesto de los laboratorios y de las organizaciones pequeñas que podrían beneficiarse de la agregación.
+
+\paragraph{Contribuciones.}
+\begin{enumerate}
+\item Un enunciado preciso de la tesis, su alcance y sus no-objetivos (Sección~\ref{sec:scope}).
+\item Un diseño que se deriva de ella: planos de datos y de control independientes, un protocolo Ivy/MSI con anclas fijas y migración de propiedad gobernada, un transporte intercambiable y un planificador de localidad (Sección~\ref{sec:design}).
+\item Un modelo analítico de latencia amortizada con la tasa de aciertos que exige cada degradación objetivo (Sección~\ref{sec:model}).
+\item Criterios de aceptación falsables que deciden si la tesis sobrevive (Sección~\ref{sec:eval}).
+\item Un recuento honesto de la evidencia: qué está verificado y qué no (Sección~\ref{sec:status}).
+\end{enumerate}
+
+\section{Antecedentes y trabajo relacionado}
+\paragraph{Memoria virtual compartida.} Ivy, de Li y Hudak~\cite{ivy89}, introdujo la coherencia a granularidad de página con un protocolo de invalidación en escritura y administradores de página distribuidos. Munin~\cite{munin91} y TreadMarks~\cite{treadmarks96} relajaron la consistencia para mitigar el \emph{false sharing}, a costa de exigir que los programas usen primitivas de sincronización.
+
+\paragraph{Hipervisores inversos.} GiantVM~\cite{giantvm20} agrega nodos bajo QEMU/KVM, reenvía interrupciones y E/S y ofrece una DSM; su trabajo posterior estudia optimizaciones conscientes de la DSM~\cite{giantvm22}. Los sistemas comerciales (TidalScale, ScaleMP vSMP) persiguen el mismo objetivo a nivel de producto. El campo también es denso en propiedad intelectual; por ejemplo, la patente estadounidense 10,853,119 se titula ``GiantVM for resource aggregation''~\cite{patent}. Una licencia de código fuente no otorga ni elimina derechos de patente, por lo que cualquier uso de estas ideas exige una evaluación independiente de libertad de operación; este documento no es asesoría legal.
+
+\paragraph{Piso de consistencia.} Un invitado sin modificar supone coherencia de caché por hardware y no expone al hipervisor ninguna API de acquire/release, de modo que la DSM no puede relajarse por debajo del modelo x86-TSO~\cite{x86tso}. Esto descarta como diseño base los protocolos multiescritor al estilo de la liberación diferida (\emph{lazy release}).
+
+\section{Tesis, alcance y no-objetivos}\label{sec:scope}
+\paragraph{Dentro del alcance.} Cargas particionables por nodo que comparten memoria con grano grueso: analítica en memoria, HPC por lotes y conjuntos de datos mayores que la memoria de un solo nodo.
+
+\paragraph{Fuera del alcance.} Cargas con escritura compartida de grano fino: bloqueos globales, contadores calientes, motores OLTP, estructuras de datos compartidas concurrentes y el propio estado compartido del planificador del invitado. Cada acceso compartido es un viaje de ida y vuelta por la red de decenas de microsegundos, y esas cargas no pueden alcanzar la tasa de aciertos requerida (Sección~\ref{sec:model}). La tesis predice, y acepta, que esas cargas fallan.
+
+\paragraph{No-objetivos.} Igualar la latencia de RDMA; afirmar aceleraciones de propósito general; reclamar novedad para el protocolo de coherencia en sí.
+
+\section{Diseño}\label{sec:design}
+\subsection{Dos planos independientes}
+El \emph{plano de datos} (coherencia de memoria, CPU virtuales, reenvío de interrupciones y E/S, tiempo) nunca depende del \emph{plano de control} (agentes, backend, consola, métricas). Detener el plano de control no debe afectar al invitado. El repositorio impone una regla estática: ningún paquete del plano de datos importa el plano de control. Una verificación en tiempo de ejecución del mismo invariante está planeada pero aún no se realiza.
+
+\subsection{Protocolo de coherencia}
+Las páginas son de $4$~KiB. Cada página tiene un nodo \emph{ancla} fijo (índice de página módulo $N$) que serializa los accesos a la página y guarda su conjunto de copias. El protocolo es Ivy/MSI con invalidación en escritura; sus mensajes incluyen solicitudes de lectura y escritura, una solicitud atómica de lectura-modificación-escritura, una concesión de propiedad y una invalidación. Una escritura se concede solo después de invalidar todas las demás copias. La serialización por página en el ancla da un orden total por página y, por tanto, una coherencia al menos tan fuerte como la consistencia secuencial por página.
+
+\subsection{Transporte intercambiable}
+La coherencia es agnóstica al transporte detrás de una interfaz estrecha. El transporte principal es el TCP del sistema operativo, afinado con conexiones persistentes en pool por par, tramado binario con prefijo de longitud (sin codificación de texto de los datos de página), \texttt{TCP\_NODELAY} y pool de búferes; un transporte en memoria sirve para pruebas deterministas; un transporte de verbos RDMA existe tras una etiqueta de compilación como puente de portabilidad y contrato futuro. Los aceleradores específicos del medio (AF\_XDP, sondeo activo) son opcionales y nunca se suponen. Se descartaron las pilas de evasión del kernel como DPDK para la ruta de datos porque el sondeo activo consumiría núcleos que un hipervisor debe ceder al invitado.
+
+\subsection{La localidad como métrica de primer orden}
+La palanca central es la \emph{tasa de fallos remotos}. El ancla agrega los accesos por página; cuando un nodo remoto domina, el planificador de localidad recomienda cederle la propiedad, y el sistema realiza una transferencia atómica (valor y conjunto de copias), gobernada por un periodo de enfriamiento para evitar el rebote de propiedad. Un detector de \emph{false sharing} observa la alternancia de escritores por página. Las políticas planeadas incluyen replicación proactiva de páginas de mayoría lectura, agrupación de invalidaciones fuera de la sección crítica, reenvío en un solo viaje cuando el ancla y el propietario difieren, y \emph{twin/diff} a nivel de subpágina contra el \emph{false sharing}.
+
+\section{Modelo de viabilidad}\label{sec:model}
+Esta sección deriva paso a paso las dos fórmulas con las que se juzga la viabilidad, de modo que cada número de las tablas pueda reproducirse a mano.
+
+\subsection{Cantidades}
+Cada acceso a memoria del invitado es \emph{local} (la página ya está en el nodo que ejecuta la vCPU) o \emph{remoto} (primero hay que traer la página por la red: un fallo de página remoto). Usamos tres cantidades:
+\begin{itemize}
+\item $t_\ell$: tiempo de un acceso local (unos $0.1\,\mu$s, el orden de magnitud de la DRAM).
+\item $t_r$: tiempo de un acceso remoto, es decir, de traer toda la página (se supone $50\,\mu$s con TCP afinado).
+\item $h$: la \emph{tasa de aciertos}, la fracción de accesos que son locales, con $0\le h\le 1$. La fracción restante, $1-h$, es la \emph{tasa de fallos}.
+\end{itemize}
+
+\subsection{Latencia promedio}
+De cada 100 accesos, $100\,h$ cuestan $t_\ell$ y $100\,(1-h)$ cuestan $t_r$. El tiempo promedio por acceso es la media ponderada de los dos costos, donde cada peso es la frecuencia de ese caso:
+\begin{equation}
+\bar t = h\,t_\ell + (1-h)\,t_r. \label{eq:avg}
+\end{equation}
+La \emph{degradación} $S$ compara ese promedio con una máquina totalmente local; por eso dividimos entre $t_\ell$ y escribimos $\rho = t_r/t_\ell$ para la razón entre el costo remoto y el local:
+\begin{equation}
+S=\frac{\bar t}{t_\ell}=h+(1-h)\,\rho,\qquad \rho=\frac{t_r}{t_\ell}. \label{eq:slow}
+\end{equation}
+Con los valores supuestos, $\rho = 50/0.1 = 500$: un acceso remoto cuesta lo mismo que 500 locales.
+
+\subsection{Ejemplo resuelto}
+Tomemos $h=0.99$ (1 acceso de cada 100 es remoto). Entonces $S = 0.99 + 0.01\times 500 = 0.99+5 = 5.99\approx 6\times$. Aunque el 99\% de los accesos es local, el 1\% remoto aporta $5$ de las $5.99$ unidades de costo: el promedio lo dominan los pocos accesos remotos. Con $h=0.999$ el mismo cálculo da $0.999+0.001\times500=1.499\approx1.5\times$. Así se obtienen las filas de la Tabla~\ref{tab:amort}.
+
+\subsection{Despeje de la tasa de aciertos requerida}
+Las metas de diseño se plantean al revés: ``la degradación no debe pasar de $S$; ¿qué tan local debe ser la carga?''. Partiendo de la Ec.~\eqref{eq:slow}, se resta 1 en ambos lados y se usa $h-1=-(1-h)$:
+\begin{equation}
+S-1 = h-1+(1-h)\rho = (1-h)(\rho-1).
+\end{equation}
+El sobrecosto $S-1$ respecto del ideal es, pues, la tasa de fallos por $\rho-1$ (un acceso remoto cuesta $\rho$ unidades en vez de $1$, así que cada fallo agrega $\rho-1$). Despejando primero la tasa de fallos y luego $h$:
+\begin{equation}
+1-h=\frac{S-1}{\rho-1}\quad\Longrightarrow\quad h \;\ge\; 1-\frac{S-1}{\rho-1}. \label{eq:hit}
+\end{equation}
+Aparece una desigualdad porque una tasa de aciertos mayor solo reduce la degradación. De forma equivalente, la mayor tasa de fallos \emph{tolerable} es $(S-1)/(\rho-1)$.
+
+\subsection{Segundo ejemplo resuelto}
+Para la meta $S=5$ y $\rho=500$: $1-h \le 4/499 \approx 0.0080$, de modo que $h\ge 99.2\%$. En palabras llanas, como máximo un acceso de cada 125 puede ser remoto. Para $S=2$ la cota es $1/499\approx0.2\%$, un acceso remoto de cada 500. Duplicar la tolerancia a $S=10$ solo la relaja a $9/499\approx1.8\%$. El costo remoto $\rho$ entra en el denominador: cuanto más caro es un acceso remoto, más cerca del 100\% debe estar la tasa de aciertos, y por eso las Tablas~\ref{tab:amort} y~\ref{tab:req} son tan exigentes.
+
+\begin{table}[h]
+\centering
+\caption{Latencia amortizada para $t_\ell=0.1\,\mu$s y un $t_r=50\,\mu$s \emph{supuesto}. El valor de $t_r$ es una estimación para TCP afinado en hardware comercial, no una medición.}\label{tab:amort}
+\begin{tabular}{rrr}
+\toprule
+Tasa de aciertos $h$ & $\bar t$ ($\mu$s) & Degradación $S$ \\
+\midrule
+95.0\% & 2.60 & 26.0$\times$ \\
+99.0\% & 0.60 & 6.0$\times$ \\
+99.2\% & 0.50 & 5.0$\times$ \\
+99.9\% & 0.15 & 1.5$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Tasa de aciertos requerida para una degradación objetivo, según la latencia remota (valores supuestos, $t_\ell=0.1\,\mu$s).}\label{tab:req}
+\begin{tabular}{rrrr}
+\toprule
+ & $S=2$ & $S=5$ & $S=10$ \\
+\midrule
+$t_r=30\,\mu$s & 99.67\% & 98.66\% & 96.99\% \\
+$t_r=50\,\mu$s & 99.80\% & 99.20\% & 98.20\% \\
+$t_r=100\,\mu$s & 99.90\% & 99.60\% & 99.10\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Lectura del modelo.} Como $t_r/t_\ell$ es del orden de cientos, el único término que escala es $1-h$. Sin RDMA, una degradación objetivo de $5\times$ exige $h\ge 99.2\%$ con $t_r=50\,\mu$s. Por eso la tesis restringe el alcance a cargas con compartición de grano grueso y por eso la localidad, y no el afinado del transporte, es el principal esfuerzo de ingeniería. El modelo es deliberadamente simple: usa medias, ignora las colas de espera en el ancla y trata $t_r$ como constante. Esas omisiones se abordan en la Sección~\ref{sec:limits}.
+
+\section{Criterios de aceptación falsables}\label{sec:eval}
+La tesis se acepta solo si un experimento de dos nodos con Ethernet \emph{cableado} (los enlaces inalámbricos o de superposición se excluyen para la cifra de viabilidad) cumple todo lo siguiente; de lo contrario se rechaza o se reformula:
+\begin{enumerate}
+\item \textbf{Corrección:} coherencia Ivy/MSI entre equipos bajo concurrencia, sin actualizaciones perdidas.
+\item \textbf{Latencia de transporte:} traída de 4~KiB con TCP binario persistente, referencia $p_{50}\le 60\,\mu$s, \emph{y} $p_{99}$, $p_{99.9}$ y el máximo reportados junto con la política de manejo de pérdidas.
+\item \textbf{Viabilidad compuesta (decisiva):} degradación media $\le 5\times$ y $p_{99}$ acotado, medidos en una carga \emph{con contención}, con una tasa de aciertos sostenida $\ge 99.2\%$ a $t_r=50\,\mu$s.
+\item \textbf{Costo de CPU:} la CPU gastada en servir páginas se descuenta de la CPU ofrecida al invitado.
+\item \textbf{Honestidad sobre la carga:} las cargas con escritura compartida de grano fino se declaran fuera de alcance.
+\end{enumerate}
+Si (1) y (3) no se cumplen en una carga objetivo realista, las alternativas son un diseño de tipo I, licenciar propiedad intelectual existente o exigir hardware RDMA, antes de invertir más.
+
+\section{Qué está verificado y qué no}\label{sec:status}
+\paragraph{Verificado (integración continua, GitHub Actions, diciembre de 2026).} El flujo de CI ejecuta \texttt{go vet} y las pruebas de los paquetes de la DSM (protocolo, directorio, transporte, localidad, detección de \emph{false sharing}, simulación), la DSM a granularidad de byte, el servidor de páginas, los paquetes de E/S, el agente de nodo, el exportador de métricas, el contrato de tipos y los paquetes internos; los paquetes de la DSM además se ejecutan con el detector de carreras de Go. Estos resultados respaldan el criterio (1) dentro del proceso y en \emph{loopback}; no dicen nada sobre rendimiento.
+
+\paragraph{No funciona.} Tres paquetes no compilan en la instantánea actual (el backend del plano de control, el binario del backend y el lanzador de VM) por referencias indefinidas, y el paquete de fallos de página en espacio de usuario falla su prueba en el entorno de CI (requiere privilegios del kernel). Son defectos documentados en el repositorio.
+
+\paragraph{No implementado.} La intercepción de memoria del invitado a nivel EPT, el reenvío de interrupciones y E/S, la sincronización de tiempo entre nodos, la presentación agregada de ACPI/SMBIOS y el arranque del invitado existen solo como esqueletos. \emph{No existe ninguna medición de rendimiento en una carga real y aquí no se reporta ninguna.} Los informes del propio proyecto mencionan corridas de laboratorio con dos nodos; no se reproducen en este documento y no se usan como evidencia.
+
+\section{Limitaciones y amenazas}\label{sec:limits}
+\begin{itemize}
+\item \textbf{Media frente a cola.} Una sola pérdida TCP dispara una retransmisión que puede costar cientos de milisegundos con el temporizador mínimo de retransmisión por defecto; un modelo basado en medias lo oculta. De ahí que el criterio (2) exija percentiles de cola y una política de pérdidas.
+\item \textbf{Latencia y coherencia no son ortogonales.} Una escritura se serializa bajo el cerrojo de ancla por página; afinar el cable no paraleliza ese punto.
+\item \textbf{Escritor único forzado.} Bajo x86-TSO sin protocolos multiescritor, cada alternancia de escritores es una transferencia completa de propiedad, y la migración puede inducir rebote; un periodo de enfriamiento lo mitiga pero no lo elimina.
+\item \textbf{CPU.} La transferencia bilateral obliga al propietario a gastar CPU sirviendo páginas, y el sondeo activo consumiría núcleos; ambos reducen la CPU agregada que se ofrece al invitado.
+\item \textbf{No es NUMA.} Dos máquinas forman un sistema distribuido, no una máquina NUMA. Un invitado sin modificar puede ignorar la topología sintetizada.
+\item \textbf{Seguridad.} Las páginas viajan en claro por el segmento dedicado; el cifrado no se aborda.
+\item \textbf{Constantes supuestas.} $t_r$ y $t_\ell$ son estimaciones; las Tablas 1--2 dependen de ellas.
+\item \textbf{Propiedad intelectual.} Las patentes de este campo siguen siendo un riesgo independiente de la licencia de este software.
+\end{itemize}
+
+\section{Conclusión}
+Hemos argumentado que, para una clase acotada de cargas de trabajo, la arquitectura de una DSM por software---y no la velocidad del cable---decide si la virtualización inversa es viable, y que esto puede comprobarse con un conjunto pequeño de criterios falsables en Ethernet comercial. El prototipo respalda la parte de corrección del protocolo del argumento; la parte de rendimiento sigue abierta, y hemos enunciado exactamente qué la refutaría.
+
+\begin{thebibliography}{9}
+\bibitem{giantvm20} J.~Zhang, Z.~Ding, Y.~Chen, X.~Jia, B.~Yu, Z.~Qi, H.~Guan. GiantVM. En \emph{Proc. 16th ACM SIGPLAN/SIGOPS Int. Conf. on Virtual Execution Environments (VEE)}, 2020. doi:10.1145/3381052.3381324.
+\bibitem{giantvm22} X.~Jia, J.~Zhang, B.~Yu, X.~Qian, Z.~Qi, H.~Guan. GiantVM: A Novel Distributed Hypervisor for Resource Aggregation with DSM-aware Optimizations. \emph{ACM Trans. Archit. Code Optim.}, 2022. doi:10.1145/3505251.
+\bibitem{ivy89} K.~Li, P.~Hudak. Memory coherence in shared virtual memory systems. \emph{ACM Trans. Comput. Syst.}, 7(4), 1989. doi:10.1145/75104.75105.
+\bibitem{munin91} J.~B. Carter, J.~K. Bennett, W.~Zwaenepoel. Implementation and performance of Munin. En \emph{Proc. 13th ACM Symp. on Operating Systems Principles (SOSP)}, 1991. doi:10.1145/121132.121159.
+\bibitem{treadmarks96} C.~Amza, A.~L. Cox, S.~Dwarkadas, P.~Keleher, H.~Lu, R.~Rajamony. TreadMarks: Shared memory computing on networks of workstations. \emph{Computer}, 1996. doi:10.1109/2.485843.
+\bibitem{x86tso} P.~Sewell, S.~Sarkar, S.~Owens, F.~Zappa~Nardelli, M.~O. Myreen. x86-TSO: a rigorous and usable programmer's model for x86 multiprocessors. \emph{Commun. ACM}, 2010. doi:10.1145/1785414.1785443.
+\bibitem{patent} Patente estadounidense 10,853,119, ``GiantVM for resource aggregation.'' (Título confirmado en Google Patents; los autores no verificaron su estado ni sus reivindicaciones.)
+\end{thebibliography}
+\end{document}
