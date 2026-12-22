@@ -32,7 +32,7 @@ func TestAgentInventoryEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	if inv.NodeID != "node-1" || inv.Cores != 32 || !inv.VirtExt {
-		t.Fatalf("inventario inesperado: %+v", inv)
+		t.Fatalf("unexpected inventory: %+v", inv)
 	}
 }
 
@@ -50,7 +50,7 @@ func TestAgentMetricsEndpoint(t *testing.T) {
 	buf := make([]byte, 8192)
 	n, _ := resp.Body.Read(buf)
 	if !strings.Contains(string(buf[:n]), "ion_dsm_access_total") {
-		t.Fatal("/metrics no expone el catálogo ion_*")
+		t.Fatal("/metrics does not expose the ion_* catalog")
 	}
 }
 
@@ -71,7 +71,7 @@ func TestAgentStatsEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	if st.AccessLocal != 7 || st.AccessRemote != 3 {
-		t.Fatalf("/v1/stats inesperado: %+v", st)
+		t.Fatalf("unexpected /v1/stats: %+v", st)
 	}
 }
 
@@ -79,7 +79,7 @@ func TestAgentStatsEndpoint(t *testing.T) {
 func TestDiscoverDoesNotPanic(t *testing.T) {
 	a := Discover("node-x")
 	if a.Inventory.NodeID != "node-x" || a.Inventory.Cores == 0 {
-		t.Fatalf("Discover debió poblar id y cores: %+v", a.Inventory)
+		t.Fatalf("Discover should populate id and cores: %+v", a.Inventory)
 	}
 }
 
@@ -87,7 +87,7 @@ func TestDiscoverDoesNotPanic(t *testing.T) {
 func TestAgentDefaultNICIsEthernet(t *testing.T) {
 	a := New("node-1", "Xeon", 8, 64<<30, true)
 	if a.Inventory.NIC != "ethernet" {
-		t.Fatalf("NIC por defecto debe ser ethernet (ADR-009), got %q", a.Inventory.NIC)
+		t.Fatalf("default NIC must be ethernet (ADR-009), got %q", a.Inventory.NIC)
 	}
 }
 
@@ -118,7 +118,7 @@ func (f *failWriter) Header() http.Header {
 	}
 	return f.hdr
 }
-func (f *failWriter) Write([]byte) (int, error) { return 0, errors.New("escritura falló (test)") }
+func (f *failWriter) Write([]byte) (int, error) { return 0, errors.New("write failed (test)") }
 func (f *failWriter) WriteHeader(int)           {}
 
 func TestAgentWriteErrorPaths(t *testing.T) {
@@ -133,11 +133,11 @@ func TestAgentWriteErrorPaths(t *testing.T) {
 func TestAgentLoggerFallback(t *testing.T) {
 	a := &Agent{} // Log nil -> must fall back to slog.Default()
 	if a.logger() == nil {
-		t.Fatal("logger() no debe devolver nil con Log nil")
+		t.Fatal("logger() must not return nil when Log is nil")
 	}
 	custom := slog.New(slog.NewTextHandler(io.Discard, nil))
 	a.Log = custom
 	if a.logger() != custom {
-		t.Fatal("logger() debe devolver el Log configurado")
+		t.Fatal("logger() must return the configured Log")
 	}
 }

@@ -24,7 +24,7 @@ func TestRenderHasCatalogAndLabels(t *testing.T) {
 		"# TYPE ion_dsm_vcpu_migration_total counter",
 	} {
 		if !strings.Contains(out, want) {
-			t.Fatalf("salida Prometheus sin %q\n---\n%s", want, out)
+			t.Fatalf("Prometheus output missing %q\n---\n%s", want, out)
 		}
 	}
 }
@@ -33,7 +33,7 @@ func TestRenderHasCatalogAndLabels(t *testing.T) {
 func TestLocalityHitRateZeroAccesses(t *testing.T) {
 	out := Render([]DSMStats{{Node: "node-z"}})
 	if !strings.Contains(out, `ion_dsm_locality_hit_rate{node="node-z"} 0`) {
-		t.Fatalf("con 0 accesos la localidad debe ser 0\n---\n%s", out)
+		t.Fatalf("with 0 accesses, locality must be 0\n---\n%s", out)
 	}
 }
 
@@ -41,7 +41,7 @@ func TestRenderDeterministicOrder(t *testing.T) {
 	a := Render([]DSMStats{{Node: "b"}, {Node: "a"}})
 	b := Render([]DSMStats{{Node: "a"}, {Node: "b"}})
 	if a != b {
-		t.Fatal("la salida debe ser determinista (orden por nodo)")
+		t.Fatal("output must be deterministic (order by node)")
 	}
 }
 
@@ -50,6 +50,6 @@ func TestRenderDoesNotMutateInput(t *testing.T) {
 	in := []DSMStats{{Node: "b"}, {Node: "a"}}
 	_ = Render(in)
 	if in[0].Node != "b" || in[1].Node != "a" {
-		t.Fatalf("Render mutó el slice del llamante: [%s %s]", in[0].Node, in[1].Node)
+		t.Fatalf("Render mutated the caller's slice: [%s %s]", in[0].Node, in[1].Node)
 	}
 }

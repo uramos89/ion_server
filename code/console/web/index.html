@@ -32,52 +32,52 @@
 </head>
 <body>
 <header>
-  <h1>ION Server — Consola <span class="muted" style="font-weight:400">(PoC)</span></h1>
-  <span id="conn" class="pill">desconectado</span>
+  <h1>ION Server — Console <span class="muted" style="font-weight:400">(PoC)</span></h1>
+  <span id="conn" class="pill">disconnected</span>
   <span class="sp"></span>
-  <input id="token" type="password" placeholder="Bearer JWT (operator para mutar)" />
-  <button id="save" class="ghost">Guardar token</button>
-  <button id="refresh">Refrescar</button>
+  <input id="token" type="password" placeholder="Bearer JWT (operator role to mutate)" />
+  <button id="save" class="ghost">Save token</button>
+  <button id="refresh">Refresh</button>
 </header>
 
 <main>
   <section class="card">
-    <h2>Recursos unificados (RF-21)</h2>
+    <h2>Unified resources (RF-21)</h2>
     <div class="kpi">
       <div><span class="muted">vCPUs</span><b id="vcpus">—</b></div>
-      <div><span class="muted">RAM total</span><b id="ram">—</b></div>
-      <div><span class="muted">Localidad</span><b id="loc">—</b></div>
+      <div><span class="muted">Total RAM</span><b id="ram">—</b></div>
+      <div><span class="muted">Locality</span><b id="loc">—</b></div>
     </div>
     <p id="aggErr" class="err"></p>
   </section>
 
   <section class="card">
-    <h2>Ciclo de vida del huésped (RF-23)</h2>
+    <h2>Guest lifecycle (RF-23)</h2>
     <div class="row">
-      <button data-act="start">Arrancar</button>
-      <button data-act="stop" class="ghost">Detener</button>
-      <button data-act="reboot" class="ghost">Reiniciar</button>
+      <button data-act="start">Start</button>
+      <button data-act="stop" class="ghost">Stop</button>
+      <button data-act="reboot" class="ghost">Reboot</button>
     </div>
     <p id="lifeMsg" class="muted"></p>
   </section>
 
   <section class="card" style="grid-column:1/-1">
-    <h2>Nodos (RF-22)</h2>
-    <table><thead><tr><th>Nodo</th><th>CPU</th><th>Cores</th><th>RAM</th><th>NIC</th><th>Estado</th></tr></thead>
+    <h2>Nodes (RF-22)</h2>
+    <table><thead><tr><th>Node</th><th>CPU</th><th>Cores</th><th>RAM</th><th>NIC</th><th>Status</th></tr></thead>
     <tbody id="nodes"><tr><td colspan="6" class="muted">—</td></tr></tbody></table>
   </section>
 
   <section class="card">
-    <h2>Métricas en vivo (SSE · RF-24)</h2>
+    <h2>Live metrics (SSE · RF-24)</h2>
     <div class="kpi">
       <div><span class="muted">vCPUs (stream)</span><b id="sVcpus">—</b></div>
-      <div><span class="muted">Localidad (stream)</span><b id="sLoc">—</b></div>
+      <div><span class="muted">Locality (stream)</span><b id="sLoc">—</b></div>
     </div>
-    <p id="sseState" class="muted">sin conectar</p>
+    <p id="sseState" class="muted">not connected</p>
   </section>
 
   <section class="card">
-    <h2>Auditoría (RF-27)</h2>
+    <h2>Audit (RF-27)</h2>
     <div id="log" class="muted">—</div>
   </section>
 </main>
@@ -100,8 +100,8 @@ function rowMsg(tb, text, cls) {
 
 async function api(path, opts) {
   const r = await fetch(path, Object.assign({ headers: headers() }, opts || {}));
-  if (r.status === 401) throw new Error("401 no autorizado (revisa el token)");
-  if (r.status === 403) throw new Error("403 prohibido (necesitas rol operator)");
+  if (r.status === 401) throw new Error("401 unauthorized (check the token)");
+  if (r.status === 403) throw new Error("403 forbidden (operator role required)");
   if (!r.ok) throw new Error(r.status + " " + r.statusText);
   return r;
 }
@@ -121,7 +121,7 @@ async function loadNodes() {
   const tb = $("nodes");
   try {
     const ns = await (await api("/api/v1/cluster/nodes")).json();
-    if (!ns || !ns.length) { rowMsg(tb, "sin nodos", "muted"); return; }
+    if (!ns || !ns.length) { rowMsg(tb, "no nodes", "muted"); return; }
     tb.replaceChildren();
     for (const n of ns) {
       const tr = document.createElement("tr");
@@ -137,7 +137,7 @@ async function loadAudit() {
     const log = await (await api("/api/v1/audit")).json();
     $("log").textContent = (log && log.length)
       ? log.slice(-50).map(o => `${o.audit_id}  ${o.message}`).join("\n")
-      : "sin operaciones";
+      : "no operations";
   } catch (e) { $("log").textContent = e.message; }
 }
 
@@ -150,14 +150,14 @@ async function lifecycle(action) {
   } catch (e) { $("lifeMsg").textContent = e.message; }
 }
 
-function setConn(ok) { const c = $("conn"); c.textContent = ok ? "conectado" : "sin conexión"; c.className = "pill " + (ok ? "ok" : "bad"); }
+function setConn(ok) { const c = $("conn"); c.textContent = ok ? "connected" : "disconnected"; c.className = "pill " + (ok ? "ok" : "bad"); }
 
 // SSE via fetch-stream (EventSource does not allow an Authorization header).
 let sseAbort = null;
 async function streamMetrics() {
   if (sseAbort) sseAbort.abort();
   sseAbort = new AbortController();
-  $("sseState").textContent = "conectando…";
+  $("sseState").textContent = "connecting…";
   try {
     const r = await fetch("/api/v1/stream/metrics", { headers: headers(), signal: sseAbort.signal });
     if (!r.ok) { $("sseState").textContent = "SSE " + r.status; return; }
@@ -179,7 +179,7 @@ async function streamMetrics() {
         } catch {}
       }
     }
-    $("sseState").textContent = "stream cerrado";
+    $("sseState").textContent = "stream closed";
   } catch (e) { if (e.name !== "AbortError") $("sseState").textContent = "SSE: " + e.message; }
 }
 

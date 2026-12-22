@@ -173,7 +173,7 @@ func recvMsg(fd C.int) (protocol.Msg, error) {
 	}
 	n := binary.BigEndian.Uint32(hdr[:])
 	if n == 0 || n > 1<<20 {
-		return protocol.Msg{}, fmt.Errorf("rdma: longitud de mensaje inválida %d", n)
+		return protocol.Msg{}, fmt.Errorf("rdma: invalid message length %d", n)
 	}
 	buf := make([]byte, n)
 	if err := readAll(fd, buf); err != nil {

@@ -24,28 +24,28 @@ import (
 )
 
 func main() {
-	id := flag.Int("id", 0, "id de este nodo (0..n-1)")
-	n := flag.Int("n", 2, "número total de nodos")
-	listen := flag.String("listen", ":9400", "dirección de escucha (p. ej. :9400)")
-	peers := flag.String("peers", "", "ip:port de cada nodo separadas por coma (índice = id)")
-	ops := flag.Int("ops", 100, "RMW por nodo sobre la página compartida (0)")
-	settle := flag.Duration("settle", 120*time.Second, "tiempo de gracia para que todos terminen")
+	id := flag.Int("id", 0, "id of this node (0..n-1)")
+	n := flag.Int("n", 2, "total number of nodes")
+	listen := flag.String("listen", ":9400", "listen address (e.g. :9400)")
+	peers := flag.String("peers", "", "ip:port of each node, comma-separated (index = id)")
+	ops := flag.Int("ops", 100, "RMW per node on the shared page (0)")
+	settle := flag.Duration("settle", 120*time.Second, "grace time for all nodes to finish")
 	flag.Parse()
 
 	addrs := splitNonEmpty(*peers)
 	if *id < 0 || *id >= *n || len(addrs) != *n || *ops < 0 {
-		fmt.Fprintf(os.Stderr, "flags inválidos: -id en [0,%d), -peers debe tener %d direcciones (tiene %d)\n", *n, *n, len(addrs))
+		fmt.Fprintf(os.Stderr, "invalid flags: -id in [0,%d), -peers must have %d addresses (has %d)\n", *n, *n, len(addrs))
 		os.Exit(2)
 	}
 
 	nd, err := dsm.NewNode(*id, *n, *listen)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "no se pudo arrancar el nodo:", err)
+		fmt.Fprintln(os.Stderr, "could not start node:", err)
 		os.Exit(1)
 	}
 	defer nd.Close()
 	nd.SetPeers(addrs)
-	fmt.Printf("node %d escuchando en %s; peers=%v\n", *id, nd.Addr(), addrs)
+	fmt.Printf("node %d listening on %s; peers=%v\n", *id, nd.Addr(), addrs)
 
 	time.Sleep(3 * time.Second) // give all nodes time to bring up their listener
 
@@ -59,11 +59,11 @@ func main() {
 			time.Sleep(150 * time.Millisecond)
 		}
 		if e != nil {
-			fmt.Fprintln(os.Stderr, "RMWAdd falló tras reintentos:", e)
+			fmt.Fprintln(os.Stderr, "RMWAdd failed after retries:", e)
 			os.Exit(1)
 		}
 	}
-	fmt.Printf("node %d completó %d RMW en %s\n", *id, *ops, time.Since(start).Round(time.Millisecond))
+	fmt.Printf("node %d completed %d RMW in %s\n", *id, *ops, time.Since(start).Round(time.Millisecond))
 
 	if *id != 0 {
 		time.Sleep(*settle) // keep the process alive while node0 verifies
@@ -84,14 +84,14 @@ func main() {
 	m := nd.Metrics()
 	ok := got == expected
 	fmt.Println("==================================================================")
-	fmt.Println(" ION Server — DSM entre MÁQUINAS reales (VPN overlay TCP)")
+	fmt.Println(" ION Server — DSM across REAL MACHINES (VPN overlay TCP)")
 	fmt.Println("==================================================================")
-	fmt.Printf(" Nodos: %d   RMW/nodo: %d\n", *n, *ops)
-	fmt.Printf(" Contador compartido final .... %d\n", got)
-	fmt.Printf(" Esperado (sin pérdidas) ...... %d   %s\n", expected, verdict(ok))
-	fmt.Printf(" node0: local=%d remote=%d invalidaciones=%d mensajes=%d\n", m.Local, m.Remote, m.Invalidations, m.Messages)
-	fmt.Println(" Coherencia Ivy/MSI verificada CROSS-HOST (no loopback). Latencia")
-	fmt.Println(" real (RNF-01) pendiente: requiere NICs RDMA cableadas (Gate 0).")
+	fmt.Printf(" Nodes: %d   RMW/node: %d\n", *n, *ops)
+	fmt.Printf(" Final shared counter ......... %d\n", got)
+	fmt.Printf(" Expected (no losses) ......... %d   %s\n", expected, verdict(ok))
+	fmt.Printf(" node0: local=%d remote=%d invalidations=%d messages=%d\n", m.Local, m.Remote, m.Invalidations, m.Messages)
+	fmt.Println(" Ivy/MSI coherence verified CROSS-HOST (not loopback). Real latency")
+	fmt.Println(" (RNF-01) pending: requires wired RDMA NICs (Gate 0).")
 	fmt.Println("==================================================================")
 	if !ok {
 		os.Exit(1)
@@ -110,7 +110,7 @@ func splitNonEmpty(s string) []string {
 
 func verdict(ok bool) string {
 	if ok {
-		return "OK COHERENTE"
+		return "OK COHERENT"
 	}
-	return "FALLO (se perdieron updates)"
+	return "FAILURE (updates were lost)"
 }

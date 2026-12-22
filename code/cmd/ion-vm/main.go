@@ -41,9 +41,9 @@ import (
 // We do not import the internal package so that the binary stays free of
 // control-plane dependencies; the JSON contract is stable (RF-28).
 type aggregateView struct {
-	TotalVCPUs uint32          `json:"total_vcpus"`
-	RAMTotal   uint64          `json:"ram_total"`
-	PerNode    []nodeContrib   `json:"per_node"`
+	TotalVCPUs uint32        `json:"total_vcpus"`
+	RAMTotal   uint64        `json:"ram_total"`
+	PerNode    []nodeContrib `json:"per_node"`
 }
 
 type nodeContrib struct {
@@ -54,13 +54,13 @@ type nodeContrib struct {
 }
 
 func main() {
-	backend    := flag.String("backend", "http://127.0.0.1:9090", "URL base del backend ION")
-	image      := flag.String("image",   "/var/lib/ion/guest.img", "imagen de disco del huésped")
-	vnc        := flag.String("vnc",     ":0",   "display VNC (vacío para desactivar)")
-	serial     := flag.String("serial",  "stdio", "redirección de puerto serie")
-	token      := flag.String("token",   "",     "Bearer token para el backend (o $ION_BACKEND_TOKEN)")
-	eptHandler := flag.Bool("ept-handler", false, "exportar ION_EPT_NODES al entorno de QEMU")
-	nbdAddr   := flag.String("nbd-addr", "", "host:port del servidor NBD (US-061); si vacío usa imagen local")
+	backend := flag.String("backend", "http://127.0.0.1:9090", "ION backend base URL")
+	image := flag.String("image", "/var/lib/ion/guest.img", "guest disk image")
+	vnc := flag.String("vnc", ":0", "VNC display (empty to disable)")
+	serial := flag.String("serial", "stdio", "serial port redirection")
+	token := flag.String("token", "", "Bearer token for the backend (or $ION_BACKEND_TOKEN)")
+	eptHandler := flag.Bool("ept-handler", false, "export ION_EPT_NODES to the QEMU environment")
+	nbdAddr := flag.String("nbd-addr", "", "host:port of the NBD server (US-061); if empty, uses local image")
 	flag.Parse()
 
 	// Resolve token: flag > env.
@@ -72,23 +72,23 @@ func main() {
 	// --- Fetch aggregated resources from the backend ---
 	view, err := fetchAggregate(*backend, tok)
 	if err != nil {
-		slog.Error("no se pudo obtener el agregado del backend", "err", err)
+		slog.Error("could not get aggregate from backend", "err", err)
 		os.Exit(1)
 	}
-	slog.Info("recursos agregados obtenidos del backend",
+	slog.Info("aggregated resources obtained from backend",
 		"total_vcpus", view.TotalVCPUs,
 		"ram_total_gib", view.RAMTotal>>30,
 		"nodes", len(view.PerNode),
 	)
 
 	if view.TotalVCPUs == 0 {
-		slog.Error("el backend reportó 0 vCPUs; imposible lanzar QEMU")
+		slog.Error("backend reported 0 vCPUs; cannot launch QEMU")
 		os.Exit(1)
 	}
 
 	// --- Compute vCPU topology ---
 	topo := ComputeTopology(view.PerNode)
-	slog.Info("topología vCPU calculada",
+	slog.Info("vCPU topology computed",
 		"smp", topo.SMPArg(),
 		"sockets", topo.Sockets,
 		"cores_per_socket", topo.CoresPerSocket,
@@ -115,12 +115,12 @@ func main() {
 			remoteIDs = append(remoteIDs, n.NodeID)
 		}
 		cmd.Env = append(cmd.Env, "ION_EPT_NODES="+strings.Join(remoteIDs, ","))
-		slog.Info("ION_EPT_NODES configurado para el handler EPT",
+		slog.Info("ION_EPT_NODES configured for the EPT handler",
 			"remote_nodes", remoteIDs)
 	}
 
 	if err := cmd.Start(); err != nil {
-		slog.Error("error arrancando QEMU", "err", err)
+		slog.Error("error starting QEMU", "err", err)
 		os.Exit(1)
 	}
 	slog.Info("QEMU iniciado", "pid", cmd.Process.Pid)
@@ -134,16 +134,16 @@ func main() {
 
 	select {
 	case sig := <-sigCh:
-		slog.Info("señal recibida; enviando SIGTERM a QEMU", "signal", sig)
+		slog.Info("signal received; sending SIGTERM to QEMU", "signal", sig)
 		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
-			slog.Warn("error enviando SIGTERM a QEMU", "err", err)
+			slog.Warn("error sending SIGTERM to QEMU", "err", err)
 		}
 		// Give QEMU 10 s to shut down cleanly; otherwise, SIGKILL.
 		select {
 		case err := <-done:
 			logQEMUExit(err)
 		case <-time.After(10 * time.Second):
-			slog.Warn("QEMU no terminó en 10 s; enviando SIGKILL")
+			slog.Warn("QEMU did not exit within 10 s; sending SIGKILL")
 			_ = cmd.Process.Kill()
 			logQEMUExit(<-done)
 		}
@@ -160,7 +160,7 @@ func fetchAggregate(backendURL, token string) (aggregateView, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		backendURL+"/api/v1/guest/aggregate", nil)
 	if err != nil {
-		return aggregateView{}, fmt.Errorf("construyendo request: %w", err)
+		return aggregateView{}, fmt.Errorf("building request: %w", err)
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -174,12 +174,12 @@ func fetchAggregate(backendURL, token string) (aggregateView, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return aggregateView{}, fmt.Errorf("backend devolvió status %d", resp.StatusCode)
+		return aggregateView{}, fmt.Errorf("backend returned status %d", resp.StatusCode)
 	}
 
 	var view aggregateView
 	if err := json.NewDecoder(resp.Body).Decode(&view); err != nil {
-		return aggregateView{}, fmt.Errorf("decodificando AggregateView: %w", err)
+		return aggregateView{}, fmt.Errorf("decoding AggregateView: %w", err)
 	}
 	return view, nil
 }
@@ -326,7 +326,7 @@ func buildQEMUArgs(topo Topology, view aggregateView, image, vnc, serial, nbdAdd
 		if _, err := os.Stat(f); err == nil {
 			args = append(args, "-acpitable", "file="+f)
 		} else {
-			slog.Warn("tabla ACPI no encontrada; QEMU usará la suya", "file", f)
+			slog.Warn("ACPI table not found; QEMU will use its own", "file", f)
 		}
 	}
 
@@ -376,8 +376,8 @@ func buildQEMUArgs(topo Topology, view aggregateView, image, vnc, serial, nbdAdd
 
 func logQEMUExit(err error) {
 	if err != nil {
-		slog.Error("QEMU terminó con error", "err", err)
+		slog.Error("QEMU exited with error", "err", err)
 	} else {
-		slog.Info("QEMU terminó correctamente")
+		slog.Info("QEMU exited successfully")
 	}
 }

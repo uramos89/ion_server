@@ -35,8 +35,8 @@ const (
 	optAbort      uint32 = 2
 	optList       uint32 = 3
 
-	repAck    uint32 = 1
-	repServer uint32 = 2
+	repAck      uint32 = 1
+	repServer   uint32 = 2
 	repErrUnsup uint32 = 0x80000001
 
 	exportFlagHasFlags  uint16 = 1
@@ -108,7 +108,7 @@ func (s *Server) handshake(conn net.Conn) error {
 		return err
 	}
 	if clientFlags&flagClientFixedNewstyle == 0 {
-		return fmt.Errorf("nbd: cliente no soporta fixed newstyle")
+		return fmt.Errorf("nbd: client does not support fixed newstyle")
 	}
 	noZeroes := clientFlags&flagClientNoZeroes != 0
 
@@ -124,7 +124,7 @@ func (s *Server) options(conn net.Conn, noZeroes bool) error {
 			return err
 		}
 		if optMagic != nbdIHaveOpt {
-			return fmt.Errorf("nbd: opts magic incorrecto %x", optMagic)
+			return fmt.Errorf("nbd: incorrect opts magic %x", optMagic)
 		}
 
 		var optCode, dataLen uint32
@@ -144,7 +144,7 @@ func (s *Server) options(conn net.Conn, noZeroes bool) error {
 			// The export name is ignored (single export).
 			return s.sendExportInfo(conn, noZeroes)
 		case optAbort:
-			return fmt.Errorf("nbd: cliente abortó la negociación")
+			return fmt.Errorf("nbd: client aborted the negotiation")
 		default:
 			// Unknown option: reply with NBD_REP_ERR_UNSUP
 			if err := s.sendOptReply(conn, optCode, repErrUnsup, nil); err != nil {

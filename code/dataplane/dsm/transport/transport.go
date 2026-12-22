@@ -49,10 +49,10 @@ type Transport interface {
 // WiFi and cable.
 
 const (
-	hdrLen         = 4                  // length prefix
+	hdrLen         = 4                 // length prefix
 	bodyFixed      = 1 + 8 + 8 + 8 + 4 // Kind+Page+Value+From+DataLen
-	maxFrame       = 1 << 20            // 1 MiB: anti-DoS bound (the real page is 4 KiB)
-	maxIdlePerPeer = 8                  // idle connections kept per peer
+	maxFrame       = 1 << 20           // 1 MiB: anti-DoS bound (the real page is 4 KiB)
+	maxIdlePerPeer = 8                 // idle connections kept per peer
 )
 
 // encPool reuses encoding buffers (the hot path when sending pages).
@@ -95,7 +95,7 @@ func readFrame(r io.Reader) (protocol.Msg, error) {
 	}
 	n := binary.BigEndian.Uint32(hb[:])
 	if n < bodyFixed || n > maxFrame {
-		return protocol.Msg{}, fmt.Errorf("transport: marco inválido (%d bytes)", n)
+		return protocol.Msg{}, fmt.Errorf("transport: invalid frame (%d bytes)", n)
 	}
 	body := make([]byte, n)
 	if _, err := io.ReadFull(r, body); err != nil {
@@ -114,7 +114,7 @@ func readFrame(r io.Reader) (protocol.Msg, error) {
 	dl := int(binary.BigEndian.Uint32(body[off:]))
 	off += 4
 	if dl > len(body)-off {
-		return protocol.Msg{}, fmt.Errorf("transport: DataLen %d excede el marco", dl)
+		return protocol.Msg{}, fmt.Errorf("transport: DataLen %d exceeds the frame", dl)
 	}
 	if dl > 0 {
 		m.Data = append([]byte(nil), body[off:off+dl]...)
@@ -189,7 +189,7 @@ func (t *TCP) peer(node int) (string, error) {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if node < 0 || node >= len(t.addrs) {
-		return "", fmt.Errorf("transport: nodo %d sin dirección configurada (%d peers)", node, len(t.addrs))
+		return "", fmt.Errorf("transport: node %d has no configured address (%d peers)", node, len(t.addrs))
 	}
 	return t.addrs[node], nil
 }
@@ -385,7 +385,7 @@ func (m *Mem) Send(node int, msg protocol.Msg) (protocol.Msg, error) {
 	h := m.handlers[node]
 	m.mu.RUnlock()
 	if h == nil {
-		return protocol.Msg{}, fmt.Errorf("transport mem: nodo %d no registrado", node)
+		return protocol.Msg{}, fmt.Errorf("transport mem: node %d not registered", node)
 	}
 	return h(msg), nil
 }

@@ -22,18 +22,18 @@ import (
 )
 
 func main() {
-	nodes := flag.Int("nodes", 4, "número de nodos del clúster")
-	ops := flag.Int("ops", 2000, "operaciones por nodo")
-	metrics := flag.Bool("metrics", false, "imprime el catálogo Prometheus ion_* con las métricas REALES de la DSM")
+	nodes := flag.Int("nodes", 4, "number of cluster nodes")
+	ops := flag.Int("ops", 2000, "operations per node")
+	metrics := flag.Bool("metrics", false, "prints the Prometheus ion_* catalog with the REAL DSM metrics")
 	flag.Parse()
 	if *nodes <= 0 || *ops < 0 {
-		fmt.Fprintln(os.Stderr, "flags inválidos: -nodes>0, -ops>=0")
+		fmt.Fprintln(os.Stderr, "invalid flags: -nodes>0, -ops>=0")
 		os.Exit(2)
 	}
 
 	cluster, err := dsm.NewCluster(*nodes)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "no se pudo crear el clúster:", err)
+		fmt.Fprintln(os.Stderr, "could not create cluster:", err)
 		os.Exit(1)
 	}
 	defer dsm.CloseCluster(cluster)
@@ -91,22 +91,22 @@ func main() {
 	fmt.Println("==================================================================")
 	fmt.Println(" ION Server — DSM distribuida REAL (transporte TCP, software)")
 	fmt.Println("==================================================================")
-	fmt.Printf(" Config: nodos=%d ops/nodo=%d (RMW sobre página compartida + read local)\n", *nodes, *ops)
+	fmt.Printf(" Config: nodes=%d ops/node=%d (RMW on shared page + local read)\n", *nodes, *ops)
 	fmt.Println(" ------------------------------------------------------------------")
-	fmt.Printf(" Contador compartido final .... %d\n", final)
-	fmt.Printf(" Esperado (sin pérdidas) ...... %d   %s\n", want, verdict(final == want))
-	fmt.Printf(" Accesos locales .............. %d\n", agg.Local)
-	fmt.Printf(" Accesos remotos .............. %d\n", agg.Remote)
-	fmt.Printf(" Tasa de aciertos de localidad  %.4f   (RNF-03)\n", agg.LocalHitRate())
-	fmt.Printf(" Invalidaciones ............... %d\n", agg.Invalidations)
-	fmt.Printf(" Eventos de false sharing ..... %d   (RF-05, thrashing detectado)\n", agg.FalseSharing)
-	fmt.Printf(" Migraciones ejecutadas ....... %d   (RF-08/09, LaS: propiedad re-homeada)\n", migrations)
-	fmt.Printf(" Dueños nuevos sirviendo local  %d/%d   (acceso local tras migrar)\n", localAfter, *nodes)
-	fmt.Printf(" Mensajes DSM (red) ........... %d\n", agg.Messages)
+	fmt.Printf(" Final shared counter ......... %d\n", final)
+	fmt.Printf(" Expected (no losses) ......... %d   %s\n", want, verdict(final == want))
+	fmt.Printf(" Local accesses ............... %d\n", agg.Local)
+	fmt.Printf(" Remote accesses .............. %d\n", agg.Remote)
+	fmt.Printf(" Locality hit rate ............ %.4f   (RNF-03)\n", agg.LocalHitRate())
+	fmt.Printf(" Invalidations ................ %d\n", agg.Invalidations)
+	fmt.Printf(" False sharing events ......... %d   (RF-05, thrashing detected)\n", agg.FalseSharing)
+	fmt.Printf(" Migrations executed .......... %d   (RF-08/09, LaS: ownership re-homed)\n", migrations)
+	fmt.Printf(" New owners serving locally .. %d/%d   (local access after migrating)\n", localAfter, *nodes)
+	fmt.Printf(" DSM messages (network) ........ %d\n", agg.Messages)
 	fmt.Println(" ------------------------------------------------------------------")
-	fmt.Println(" Coherencia Ivy/MSI write-invalidate con directorio por home,")
-	fmt.Println(" verificada sobre RED real (no solo en memoria). PENDIENTE (lab):")
-	fmt.Println(" latencia p99 sobre RDMA (RNF-01) e intercepción EPT (FR-001).")
+	fmt.Println(" Ivy/MSI write-invalidate coherence with per-home directory,")
+	fmt.Println(" verified over a REAL network (not only in memory). PENDING (lab):")
+	fmt.Println(" p99 latency over RDMA (RNF-01) and EPT interception (FR-001).")
 	fmt.Println("==================================================================")
 
 	// Data plane -> control plane bridge: the DSM's REAL metrics are rendered with
@@ -127,7 +127,7 @@ func main() {
 				ControlPlaneUp: 1,
 			})
 		}
-		fmt.Println("\n# Catálogo Prometheus ion_* (telemetría DSM real)")
+		fmt.Println("\n# Prometheus ion_* catalog (real DSM telemetry)")
 		fmt.Print(dsmexporter.Render(stats))
 	}
 
@@ -138,7 +138,7 @@ func main() {
 
 func verdict(ok bool) string {
 	if ok {
-		return "OK (coherente)"
+		return "OK (coherent)"
 	}
-	return "FALLO (se perdieron updates)"
+	return "FAILURE (updates were lost)"
 }

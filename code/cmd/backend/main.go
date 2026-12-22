@@ -18,14 +18,14 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", ":9090", "dirección de escucha")
-	agents := flag.String("agents", "", "URLs de agentes separadas por coma")
-	token := flag.String("token", "", "token RBAC legacy; si vacío usa $ION_BACKEND_TOKEN")
-	jwtSecret := flag.String("jwt-secret", "", "secreto HS256 para RBAC por roles (JWT); si vacío usa $ION_BACKEND_JWT_SECRET")
-	jwksURL := flag.String("jwks-url", "", "JWKS endpoint del IdP para OIDC RS256 (p.ej. https://idp.ejemplo.com/keys); si vacío usa $ION_BACKEND_JWKS_URL")
-	tlsCert := flag.String("tls-cert", "", "ruta al certificado TLS PEM; si vacío usa $ION_BACKEND_TLS_CERT")
-	tlsKey := flag.String("tls-key", "", "ruta a la clave privada TLS PEM; si vacío usa $ION_BACKEND_TLS_KEY")
-	insecure := flag.Bool("insecure", false, "arrancar SIN auth (solo desarrollo local); por defecto se exige alguna forma de auth")
+	addr := flag.String("addr", ":9090", "listen address")
+	agents := flag.String("agents", "", "comma-separated agent URLs")
+	token := flag.String("token", "", "legacy RBAC token; if empty uses $ION_BACKEND_TOKEN")
+	jwtSecret := flag.String("jwt-secret", "", "HS256 secret for role-based RBAC (JWT); if empty uses $ION_BACKEND_JWT_SECRET")
+	jwksURL := flag.String("jwks-url", "", "IdP JWKS endpoint for OIDC RS256 (e.g. https://idp.example.com/keys); if empty uses $ION_BACKEND_JWKS_URL")
+	tlsCert := flag.String("tls-cert", "", "path to TLS PEM certificate; if empty uses $ION_BACKEND_TLS_CERT")
+	tlsKey := flag.String("tls-key", "", "path to TLS PEM private key; if empty uses $ION_BACKEND_TLS_KEY")
+	insecure := flag.Bool("insecure", false, "start WITHOUT auth (local development only); by default some form of auth is required")
 	flag.Parse()
 
 	// Resolve credentials from env if they are not in flags (avoids secrets in ps/args).
@@ -52,10 +52,10 @@ func main() {
 
 	if tok == "" && jwt == "" && jwks == "" {
 		if !*insecure {
-			slog.Error("backend SIN auth: arranque abortado. Configura --jwt-secret (HS256), --jwks-url (OIDC RS256) o --token (legacy). Usa --insecure solo para desarrollo local.")
+			slog.Error("backend WITHOUT auth: startup aborted. Configure --jwt-secret (HS256), --jwks-url (OIDC RS256) or --token (legacy). Use --insecure for local development only.")
 			os.Exit(2)
 		}
-		slog.Warn("backend en modo --insecure: SIN autenticación. Solo para desarrollo local.")
+		slog.Warn("backend in --insecure mode: WITHOUT authentication. For local development only.")
 	}
 
 	var urls []string
@@ -66,7 +66,7 @@ func main() {
 	}
 
 	b := backendpkg.New(urls, tok)
-	authMode := "ninguna"
+	authMode := "none"
 	switch {
 	case jwt != "":
 		b.JWTSecret = []byte(jwt)
@@ -100,7 +100,7 @@ func main() {
 		runErr = serve.Run(srv, "backend")
 	}
 	if runErr != nil {
-		slog.Error("backend terminó con error", "err", runErr)
+		slog.Error("backend terminated with error", "err", runErr)
 		os.Exit(1)
 	}
 }

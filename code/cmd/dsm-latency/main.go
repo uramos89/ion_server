@@ -33,11 +33,11 @@ import (
 )
 
 func main() {
-	listen := flag.String("listen", "", "modo SERVIDOR: dirección de escucha (p.ej. :9100)")
-	peer := flag.String("peer", "", "modo CLIENTE: dirección del servidor (p.ej. 192.0.2.12:9100)")
-	n := flag.Int("n", 100000, "round-trips a medir (modo cliente)")
-	size := flag.Int("size", 4096, "tamaño de la página en bytes (modo cliente)")
-	warm := flag.Int("warm", 2000, "round-trips de calentamiento (no medidos)")
+	listen := flag.String("listen", "", "SERVER mode: listen address (e.g. :9100)")
+	peer := flag.String("peer", "", "CLIENT mode: server address (e.g. 192.0.2.12:9100)")
+	n := flag.Int("n", 100000, "round-trips to measure (client mode)")
+	size := flag.Int("size", 4096, "page size in bytes (client mode)")
+	warm := flag.Int("warm", 2000, "warm-up round-trips (not measured)")
 	flag.Parse()
 
 	switch {
@@ -46,7 +46,7 @@ func main() {
 	case *peer != "":
 		runClient(*peer, *n, *size, *warm)
 	default:
-		fmt.Fprintln(os.Stderr, "uso: -listen <addr>  (servidor)  |  -peer <addr> [-n N] [-size B] [-warm W]  (cliente)")
+		fmt.Fprintln(os.Stderr, "usage: -listen <addr>  (server)  |  -peer <addr> [-n N] [-size B] [-warm W]  (client)")
 		os.Exit(2)
 	}
 }
@@ -64,7 +64,7 @@ func runServer(addr string) {
 		fmt.Fprintf(os.Stderr, "listen: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("dsm-latency servidor escuchando en %s (Ctrl-C para salir)\n", srv.Addr())
+	fmt.Printf("dsm-latency server listening on %s (Ctrl-C to exit)\n", srv.Addr())
 	select {} // block indefinitely
 }
 
@@ -72,7 +72,7 @@ func runServer(addr string) {
 func runClient(peer string, n, size, warm int) {
 	cli, err := transport.ListenTCP("127.0.0.1:0", func(protocol.Msg) protocol.Msg { return protocol.Msg{} })
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "listen cliente: %v\n", err)
+		fmt.Fprintf(os.Stderr, "listen client: %v\n", err)
 		os.Exit(1)
 	}
 	defer cli.Close()
@@ -100,7 +100,7 @@ func runClient(peer string, n, size, warm int) {
 			os.Exit(1)
 		}
 		if len(resp.Data) != size {
-			fmt.Fprintf(os.Stderr, "send %d: página de %d bytes, esperaba %d\n", i, len(resp.Data), size)
+			fmt.Fprintf(os.Stderr, "send %d: page of %d bytes, expected %d\n", i, len(resp.Data), size)
 			os.Exit(1)
 		}
 		lat = append(lat, d)
@@ -115,7 +115,7 @@ func runClient(peer string, n, size, warm int) {
 	avg := sum / time.Duration(len(lat))
 	thr := float64(n) / wall.Seconds()
 
-	fmt.Printf("\n=== dsm-latency: %d page-fetch de %d B contra %s ===\n", n, size, peer)
+	fmt.Printf("\n=== dsm-latency: %d page-fetch of %d B against %s ===\n", n, size, peer)
 	fmt.Printf("  p50   = %v\n", pct(lat, 50))
 	fmt.Printf("  p90   = %v\n", pct(lat, 90))
 	fmt.Printf("  p99   = %v\n", pct(lat, 99))
@@ -124,7 +124,7 @@ func runClient(peer string, n, size, warm int) {
 	fmt.Printf("  max   = %v\n", lat[len(lat)-1])
 	fmt.Printf("  avg   = %v\n", avg)
 	fmt.Printf("  throughput = %.0f fetch/s  (wall %v)\n", thr, wall.Round(time.Millisecond))
-	fmt.Printf("  referencia Gate 0 (ADR-009, SOLO sobre cable): p50 <= 60us\n")
+	fmt.Printf("  Gate 0 reference (ADR-009, wired ONLY): p50 <= 60us\n")
 }
 
 // pct returns the percentile p (0..100) of an ALREADY ascending-sorted slice.

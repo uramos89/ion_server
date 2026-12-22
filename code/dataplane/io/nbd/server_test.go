@@ -21,7 +21,7 @@ func (d *diskRWS) Read(p []byte) (int, error)  { return d.Buffer.Read(p) }
 func (d *diskRWS) Write(p []byte) (int, error) { return d.Buffer.Write(p) }
 func (d *diskRWS) Seek(offset int64, whence int) (int64, error) {
 	// bytes.Buffer does not implement Seek; we use a slice directly.
-	panic("use seekDisk en su lugar")
+	panic("use seekDisk instead")
 }
 
 // seekDisk is a ReadWriteSeeker over a slice.
@@ -93,10 +93,10 @@ func nbdHandshake(t *testing.T, conn net.Conn, diskSize uint64) {
 	_ = binary.Read(conn, be, &hsFlags)
 
 	if magic != 0x4E42444D41474943 {
-		t.Fatalf("magic inesperado: %x", magic)
+		t.Fatalf("unexpected magic: %x", magic)
 	}
 	if iHaveOpt != 0x49484156454F5054 {
-		t.Fatalf("ihaveopt inesperado: %x", iHaveOpt)
+		t.Fatalf("unexpected ihaveopt: %x", iHaveOpt)
 	}
 
 	// Send the client flags: NBD_FLAG_C_FIXED_NEWSTYLE | NBD_FLAG_C_NO_ZEROES
@@ -104,7 +104,7 @@ func nbdHandshake(t *testing.T, conn net.Conn, diskSize uint64) {
 	_ = binary.Write(conn, be, clientFlags)
 
 	// NBD_OPT_EXPORT_NAME option with an empty name
-	_ = binary.Write(conn, be, iHaveOpt) // IHAVEOPT magic of opts
+	_ = binary.Write(conn, be, iHaveOpt)  // IHAVEOPT magic of opts
 	_ = binary.Write(conn, be, uint32(1)) // NBD_OPT_EXPORT_NAME
 	_ = binary.Write(conn, be, uint32(0)) // name length = 0
 
@@ -115,7 +115,7 @@ func nbdHandshake(t *testing.T, conn net.Conn, diskSize uint64) {
 	_ = binary.Read(conn, be, &exportFlags)
 
 	if size != diskSize {
-		t.Fatalf("size esperado %d got %d", diskSize, size)
+		t.Fatalf("expected size %d got %d", diskSize, size)
 	}
 }
 
@@ -124,9 +124,9 @@ func sendRead(t *testing.T, conn net.Conn, offset uint64, length uint32) []byte 
 	t.Helper()
 	be := binary.BigEndian
 	_ = binary.Write(conn, be, uint32(0x25609513)) // request magic
-	_ = binary.Write(conn, be, uint16(0))           // flags
-	_ = binary.Write(conn, be, uint16(0))           // cmd READ
-	_ = binary.Write(conn, be, uint64(0xAB))        // handle
+	_ = binary.Write(conn, be, uint16(0))          // flags
+	_ = binary.Write(conn, be, uint16(0))          // cmd READ
+	_ = binary.Write(conn, be, uint64(0xAB))       // handle
 	_ = binary.Write(conn, be, offset)
 	_ = binary.Write(conn, be, length)
 
@@ -138,15 +138,15 @@ func sendRead(t *testing.T, conn net.Conn, offset uint64, length uint32) []byte 
 	_ = binary.Read(conn, be, &handle)
 
 	if replyMagic != 0x67446698 {
-		t.Fatalf("reply magic inesperado: %x", replyMagic)
+		t.Fatalf("unexpected reply magic: %x", replyMagic)
 	}
 	if errCode != 0 {
-		t.Fatalf("error en READ: %d", errCode)
+		t.Fatalf("error in READ: %d", errCode)
 	}
 
 	buf := make([]byte, length)
 	if _, err := io.ReadFull(conn, buf); err != nil {
-		t.Fatalf("leyendo datos de READ: %v", err)
+		t.Fatalf("reading READ data: %v", err)
 	}
 	return buf
 }
@@ -156,9 +156,9 @@ func sendWrite(t *testing.T, conn net.Conn, offset uint64, data []byte) {
 	t.Helper()
 	be := binary.BigEndian
 	_ = binary.Write(conn, be, uint32(0x25609513)) // request magic
-	_ = binary.Write(conn, be, uint16(0))           // flags
-	_ = binary.Write(conn, be, uint16(1))           // cmd WRITE
-	_ = binary.Write(conn, be, uint64(0xCD))        // handle
+	_ = binary.Write(conn, be, uint16(0))          // flags
+	_ = binary.Write(conn, be, uint16(1))          // cmd WRITE
+	_ = binary.Write(conn, be, uint64(0xCD))       // handle
 	_ = binary.Write(conn, be, offset)
 	_ = binary.Write(conn, be, uint32(len(data)))
 	_, _ = conn.Write(data)
@@ -170,7 +170,7 @@ func sendWrite(t *testing.T, conn net.Conn, offset uint64, data []byte) {
 	_ = binary.Read(conn, be, &handle)
 
 	if errCode != 0 {
-		t.Fatalf("error en WRITE: %d", errCode)
+		t.Fatalf("error in WRITE: %d", errCode)
 	}
 }
 
@@ -193,7 +193,7 @@ func TestNBDReadWrite(t *testing.T) {
 	// WRITE at offset 0 and verify
 	sendWrite(t, conn, 0, []byte("ION"))
 	if !bytes.Equal(disk.data[:3], []byte("ION")) {
-		t.Fatalf("WRITE no se reflejó en el disco: got %q", disk.data[:3])
+		t.Fatalf("WRITE was not reflected on disk: got %q", disk.data[:3])
 	}
 }
 

@@ -38,7 +38,7 @@ func TestNetworkedNoLostUpdates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := int64(n * perNode); got != want {
-		t.Fatalf("RMW distribuido perdió actualizaciones: got=%d want=%d", got, want)
+		t.Fatalf("distributed RMW lost updates: got=%d want=%d", got, want)
 	}
 }
 
@@ -55,13 +55,13 @@ func TestNetworkedWriteInvalidates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if v, _ := nodes[1].Read(0); v != 42 { // node1 caches 42
-		t.Fatalf("lectura inicial: got=%d want=42", v)
+		t.Fatalf("initial read: got=%d want=42", v)
 	}
 	if err := nodes[0].Write(0, 43); err != nil { // invalidates node1's cache
 		t.Fatal(err)
 	}
 	if v, _ := nodes[1].Read(0); v != 43 {
-		t.Fatalf("lectura tras invalidación: got=%d want=43 (copia obsoleta no invalidada)", v)
+		t.Fatalf("read after invalidation: got=%d want=43 (stale copy not invalidated)", v)
 	}
 }
 
@@ -126,7 +126,7 @@ func TestMemClusterNoLostUpdates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := int64(n * perNode); got != want {
-		t.Fatalf("Mem: RMW distribuido perdió actualizaciones: got=%d want=%d", got, want)
+		t.Fatalf("Mem: distributed RMW lost updates: got=%d want=%d", got, want)
 	}
 }
 
@@ -145,7 +145,7 @@ func TestNetworkedDetectsFalseSharing(t *testing.T) {
 		}
 	}
 	if fs := nodes[0].Metrics().FalseSharing; fs == 0 {
-		t.Fatal("el home debió detectar false sharing (ping-pong de escritores)")
+		t.Fatal("the home should have detected false sharing (writer ping-pong)")
 	}
 	// Node 1's own page, written only by it, must NOT be flagged.
 	for i := 0; i < 10; i++ {
@@ -154,7 +154,7 @@ func TestNetworkedDetectsFalseSharing(t *testing.T) {
 		}
 	}
 	if fs := nodes[1].Metrics().FalseSharing; fs != 0 {
-		t.Fatalf("escritura estable de un solo nodo no debió marcarse: FalseSharing=%d", fs)
+		t.Fatalf("stable single-node write should not have been flagged: FalseSharing=%d", fs)
 	}
 }
 
@@ -177,7 +177,7 @@ func TestNetworkedLocalityAdvice(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("el home debió recomendar migrar page0 0->1; advice=%+v", adv)
+		t.Fatalf("the home should have recommended migrating page0 0->1; advice=%+v", adv)
 	}
 }
 
@@ -193,7 +193,7 @@ func TestMigrationMakesAccessLocal(t *testing.T) {
 		}
 	}
 	if migr := nodes[0].RebalanceLocality(); migr == 0 {
-		t.Fatal("el ancla debió migrar page0 a node1")
+		t.Fatal("the anchor should have migrated page0 to node1")
 	}
 	if m := nodes[0].Metrics(); m.Migrations != 1 {
 		t.Fatalf("Migrations: got=%d want=1", m.Migrations)
@@ -206,15 +206,15 @@ func TestMigrationMakesAccessLocal(t *testing.T) {
 	}
 	after := nodes[1].Metrics()
 	if v != 20 {
-		t.Fatalf("valor tras migración: got=%d want=20", v)
+		t.Fatalf("value after migration: got=%d want=20", v)
 	}
 	if after.Local != before.Local+1 || after.Remote != before.Remote {
-		t.Fatalf("el acceso del nuevo dueño debió ser LOCAL: local %d->%d remote %d->%d",
+		t.Fatalf("the new owner's access should have been LOCAL: local %d->%d remote %d->%d",
 			before.Local, after.Local, before.Remote, after.Remote)
 	}
 	// The anchor (now just a manager) forwards the request and sees the coherent value.
 	if v0, _ := nodes[0].Read(0); v0 != 20 {
-		t.Fatalf("lectura vía ancla tras migración: got=%d want=20", v0)
+		t.Fatalf("read via anchor after migration: got=%d want=20", v0)
 	}
 }
 
@@ -248,7 +248,7 @@ func TestMigrationThenConcurrentRMW(t *testing.T) {
 
 	got, _ := nodes[1].Read(0) // node1 is the owner
 	if want := base + int64(n*perNode); got != want {
-		t.Fatalf("RMW concurrente sobre página migrada perdió updates: got=%d want=%d", got, want)
+		t.Fatalf("concurrent RMW on migrated page lost updates: got=%d want=%d", got, want)
 	}
 }
 
@@ -270,9 +270,9 @@ func TestGovernorSkipsThrashingPage(t *testing.T) {
 	migr := nodes[0].RebalanceLocality()
 	m := nodes[0].Metrics()
 	if migr != 0 || m.Migrations != 0 {
-		t.Fatalf("no debió migrar una página en contención: migr=%d Migrations=%d", migr, m.Migrations)
+		t.Fatalf("should not have migrated a contended page: migr=%d Migrations=%d", migr, m.Migrations)
 	}
 	if m.MigrationsSkipped == 0 {
-		t.Fatal("el gobernador debió contabilizar la migración evitada (thrashing)")
+		t.Fatal("the governor should have counted the avoided migration (thrashing)")
 	}
 }

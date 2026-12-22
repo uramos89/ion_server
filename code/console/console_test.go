@@ -40,7 +40,7 @@ func TestConsoleServesIndexAndProxiesAPI(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "ION Server") {
-		t.Fatalf("index no servido: status=%d", resp.StatusCode)
+		t.Fatalf("index not served: status=%d", resp.StatusCode)
 	}
 
 	// 2) the console's own /healthz
@@ -51,7 +51,7 @@ func TestConsoleServesIndexAndProxiesAPI(t *testing.T) {
 	hb, _ := io.ReadAll(hz.Body)
 	hz.Body.Close()
 	if strings.TrimSpace(string(hb)) != "ok" {
-		t.Fatalf("healthz inesperado: %q", hb)
+		t.Fatalf("unexpected healthz: %q", hb)
 	}
 
 	// 3) /api/ proxy with Authorization forwarded
@@ -64,15 +64,15 @@ func TestConsoleServesIndexAndProxiesAPI(t *testing.T) {
 	pb, _ := io.ReadAll(pr.Body)
 	pr.Body.Close()
 	if !strings.Contains(string(pb), `"total_vcpus":18`) {
-		t.Fatalf("proxy no devolvió el cuerpo del backend: %q", pb)
+		t.Fatalf("proxy did not return the backend body: %q", pb)
 	}
 	if gotAuth != "Bearer tok123" {
-		t.Fatalf("el proxy no reenvió Authorization: %q", gotAuth)
+		t.Fatalf("proxy did not forward Authorization: %q", gotAuth)
 	}
 }
 
 func TestConsoleBadBackendURL(t *testing.T) {
 	if _, err := Handler("://nope"); err == nil {
-		t.Fatal("una URL de backend inválida debió devolver error")
+		t.Fatal("an invalid backend URL should return an error")
 	}
 }

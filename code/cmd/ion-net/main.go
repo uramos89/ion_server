@@ -32,20 +32,20 @@ import (
 )
 
 func main() {
-	socket := flag.String("socket", "/run/ion-net.sock", "ruta al socket Unix para QEMU")
-	tapName := flag.String("tap", "ion-vm0", "nombre del dispositivo TAP (se crea si no existe)")
+	socket := flag.String("socket", "/run/ion-net.sock", "path to the Unix socket for QEMU")
+	tapName := flag.String("tap", "ion-vm0", "TAP device name (created if it does not exist)")
 	flag.Parse()
 
 	// Open (or create) the TAP device.
 	tap, err := vhostuser.OpenTAP(*tapName, true)
 	if err != nil {
-		slog.Error("no se pudo abrir TAP", "tap", *tapName, "err", err)
+		slog.Error("could not open TAP", "tap", *tapName, "err", err)
 		os.Exit(1)
 	}
 	defer tap.Close()
 
 	if err := vhostuser.SetTAPUp(*tapName); err != nil {
-		slog.Warn("no se pudo subir la interfaz TAP (contin'a)", "err", err)
+		slog.Warn("could not bring up TAP interface (continuing)", "err", err)
 	}
 	slog.Info("TAP listo", "name", *tapName)
 
@@ -53,10 +53,10 @@ func main() {
 	_ = os.Remove(*socket)
 	ln, err := net.Listen("unix", *socket)
 	if err != nil {
-		slog.Error("error abriendo socket vhu", "socket", *socket, "err", err)
+		slog.Error("error opening vhu socket", "socket", *socket, "err", err)
 		os.Exit(1)
 	}
-	slog.Info("vhost-user escuchando", "socket", *socket)
+	slog.Info("vhost-user listening", "socket", *socket)
 
 	srv := vhostuser.NewServer(ln, tap)
 
@@ -64,11 +64,11 @@ func main() {
 	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGINT)
 	go func() {
 		<-sigCh
-		slog.Info("señal recibida; cerrando ion-net")
+		slog.Info("signal received; closing ion-net")
 		_ = srv.Close()
 	}()
 
 	if err := srv.Serve(); err != nil {
-		slog.Info("ion-net terminado", "reason", err)
+		slog.Info("ion-net terminated", "reason", err)
 	}
 }

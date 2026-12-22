@@ -18,18 +18,18 @@ import (
 )
 
 func main() {
-	nodes := flag.Int("nodes", 4, "número de nodos simulados")
-	pages := flag.Int("pages", 64, "páginas en el espacio DSM")
-	ops := flag.Int("ops", 20000, "operaciones por nodo")
-	locality := flag.Float64("locality", 0.9, "fracción de accesos a la página 'local' del nodo [0..1]")
+	nodes := flag.Int("nodes", 4, "number of simulated nodes")
+	pages := flag.Int("pages", 64, "pages in the DSM space")
+	ops := flag.Int("ops", 20000, "operations per node")
+	locality := flag.Float64("locality", 0.9, "fraction of accesses to the node's 'local' page [0..1]")
 	flag.Parse()
 
 	if *nodes <= 0 || *pages <= 0 || *ops < 0 {
-		fmt.Fprintln(os.Stderr, "flags inválidos: -nodes>0, -pages>0, -ops>=0 requeridos")
+		fmt.Fprintln(os.Stderr, "invalid flags: -nodes>0, -pages>0, -ops>=0 required")
 		os.Exit(2)
 	}
 	if *locality < 0 || *locality > 1 {
-		fmt.Fprintln(os.Stderr, "flag inválido: -locality debe estar en [0,1]")
+		fmt.Fprintln(os.Stderr, "invalid flag: -locality must be in [0,1]")
 		os.Exit(2)
 	}
 
@@ -62,23 +62,23 @@ func main() {
 
 	m := c.Metrics()
 	fmt.Println("==================================================================")
-	fmt.Println(" ION Server — Informe del Spike de DSM (Gate 0, simulación software)")
+	fmt.Println(" ION Server — DSM Spike Report (Gate 0, software simulation)")
 	fmt.Println("==================================================================")
-	fmt.Printf(" Config: nodos=%d páginas=%d ops/nodo=%d localidad=%.2f\n", *nodes, *pages, *ops, *locality)
+	fmt.Printf(" Config: nodes=%d pages=%d ops/node=%d locality=%.2f\n", *nodes, *pages, *ops, *locality)
 	fmt.Println(" ------------------------------------------------------------------")
-	fmt.Printf(" Accesos locales .............. %d\n", m.Local)
-	fmt.Printf(" Accesos remotos .............. %d\n", m.Remote)
-	fmt.Printf(" Tasa de aciertos de localidad  %.4f   (RNF-03: métrica de 1ª clase)\n", m.LocalHitRate())
-	fmt.Printf(" Invalidaciones ............... %d\n", m.Invalidations)
-	fmt.Printf(" Transferencias de propiedad .. %d\n", m.OwnershipTransfers)
+	fmt.Printf(" Local accesses ............... %d\n", m.Local)
+	fmt.Printf(" Remote accesses .............. %d\n", m.Remote)
+	fmt.Printf(" Locality hit rate ............ %.4f   (RNF-03: first-class metric)\n", m.LocalHitRate())
+	fmt.Printf(" Invalidations ................ %d\n", m.Invalidations)
+	fmt.Printf(" Ownership transfers .......... %d\n", m.OwnershipTransfers)
 	fmt.Printf(" Mensajes DSM (two-sided) ..... %d\n", m.Messages)
-	fmt.Printf(" RMW atómicas ................. %d\n", m.RMW)
-	fmt.Printf(" Latencia media SIMULADA ...... %.0f ns/acceso (coste, NO medición real)\n", m.EstimatedAvgLatencyNs())
+	fmt.Printf(" Atomic RMWs .................. %d\n", m.RMW)
+	fmt.Printf(" Average SIMULATED latency ..... %.0f ns/access (cost, NOT a real measurement)\n", m.EstimatedAvgLatencyNs())
 	fmt.Println(" ------------------------------------------------------------------")
-	fmt.Println(" Veredicto (parcial, software): el protocolo Ivy/MSI es COHERENTE bajo")
-	fmt.Println(" concurrencia (ver `go test ./dataplane/...`, criterio C3-subset). La")
-	fmt.Println(" localidad domina el coste, confirmando RNF-03/ADR-006.")
-	fmt.Println(" PENDIENTE (requiere lab, no sandbox): latencia real p99 (RNF-01) sobre")
-	fmt.Println(" RDMA, intercepción EPT (FR-001) y hooks del TDP MMU. -> decisión Gate 0.")
+	fmt.Println(" Verdict (partial, software): the Ivy/MSI protocol is COHERENT under")
+	fmt.Println(" concurrency (see `go test ./dataplane/...`, criterion C3-subset). Locality")
+	fmt.Println(" dominates cost, confirming RNF-03/ADR-006.")
+	fmt.Println(" PENDING (requires lab, not sandbox): real p99 latency (RNF-01) over")
+	fmt.Println(" RDMA, EPT interception (FR-001) and TDP MMU hooks. -> Gate 0 decision.")
 	fmt.Println("==================================================================")
 }

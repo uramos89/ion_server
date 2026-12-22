@@ -48,9 +48,9 @@ func (s *Server) Serve() error {
 			_ = conn.Close()
 			continue
 		}
-		slog.Info("vhu: frontend conectado")
+		slog.Info("vhu: frontend connected")
 		if err := s.handleConn(uc); err != nil {
-			slog.Warn("vhu: conexión cerrada", "err", err)
+			slog.Warn("vhu: connection closed", "err", err)
 		}
 		_ = uc.Close()
 	}
@@ -59,12 +59,12 @@ func (s *Server) Serve() error {
 // ─── Per-connection state─────────────────────────────────────────────────────
 
 type connState struct {
-	uc           *net.UnixConn
-	tap          *os.File
-	features     uint64
-	protoFeats   uint64
-	memRegions   []mappedRegion
-	vrings       [maxQueueNum]vringState
+	uc         *net.UnixConn
+	tap        *os.File
+	features   uint64
+	protoFeats uint64
+	memRegions []mappedRegion
+	vrings     [maxQueueNum]vringState
 }
 
 type mappedRegion struct {
@@ -73,12 +73,12 @@ type mappedRegion struct {
 }
 
 type vringState struct {
-	num      uint32
-	baseIdx  uint32
-	addr     VringAddr
-	kickFD   *os.File
-	callFD   *os.File
-	enabled  bool
+	num     uint32
+	baseIdx uint32
+	addr    VringAddr
+	kickFD  *os.File
+	callFD  *os.File
+	enabled bool
 }
 
 // ─── Control loop─────────────────────────────────────────────────────────
@@ -186,7 +186,7 @@ func (st *connState) dispatch(hdr MsgHdr, payload []byte, fds []*os.File) error 
 		}
 
 	default:
-		slog.Warn("vhu: mensaje no soportado", "request", hdr.Request)
+		slog.Warn("vhu: unsupported message", "request", hdr.Request)
 	}
 	return nil
 }
@@ -199,7 +199,7 @@ func (st *connState) setMemTable(payload []byte, fds []*os.File) error {
 	var nregions uint32
 	nregions = binary.LittleEndian.Uint32(payload[0:4])
 	if nregions == 0 || nregions > 8 {
-		return fmt.Errorf("vhu: mem_table: nregions=%d fuera de rango", nregions)
+		return fmt.Errorf("vhu: mem_table: nregions=%d out of range", nregions)
 	}
 
 	const regionSize = 32 // 4 * uint64
@@ -212,13 +212,13 @@ func (st *connState) setMemTable(payload []byte, fds []*os.File) error {
 			MmapOffset:    binary.LittleEndian.Uint64(payload[off+24:]),
 		}
 		if int(i) >= len(fds) {
-			return fmt.Errorf("vhu: mem_table: fd faltante para región %d", i)
+			return fmt.Errorf("vhu: mem_table: missing fd for region %d", i)
 		}
 		data, err := syscall.Mmap(int(fds[i].Fd()),
 			int64(r.MmapOffset), int(r.MemorySize),
 			syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_SHARED)
 		if err != nil {
-			return fmt.Errorf("vhu: mmap región %d: %w", i, err)
+			return fmt.Errorf("vhu: mmap region %d: %w", i, err)
 		}
 		st.memRegions = append(st.memRegions, mappedRegion{MemRegion: r, data: data})
 		fds[i].Close()
@@ -286,7 +286,7 @@ const (
 )
 
 func (st *connState) dataLoop() {
-	slog.Info("vhu: data loop iniciado")
+	slog.Info("vhu: data loop started")
 	go st.txLoop() // TAP ← guest (vring 1 TX)
 	st.rxLoop()    // TAP → guest (vring 0 RX)
 }
@@ -295,7 +295,7 @@ func (st *connState) dataLoop() {
 func (st *connState) txLoop() {
 	tx := &st.vrings[1]
 	if tx.kickFD == nil {
-		slog.Warn("vhu: TX vring sin kickFD, txLoop deshabilitado")
+		slog.Warn("vhu: TX vring has no kickFD, txLoop disabled")
 		return
 	}
 	kick := tx.kickFD
@@ -326,7 +326,7 @@ func (st *connState) txLoop() {
 			if len(packet) > vnetHdrSize {
 				// Skip vnet_hdr (first 12 bytes)
 				if _, err := st.tap.Write(packet[vnetHdrSize:]); err != nil {
-					slog.Warn("vhu: escritura a TAP fallida", "err", err)
+					slog.Warn("vhu: write to TAP failed", "err", err)
 				}
 			}
 
@@ -508,7 +508,7 @@ func (st *connState) sendStructReply(req MsgHdr, v interface{}) error {
 		binary.LittleEndian.PutUint32(payload[0:], val.Index)
 		binary.LittleEndian.PutUint32(payload[4:], val.Num)
 	default:
-		return fmt.Errorf("vhu: sendStructReply: tipo no soportado %T", v)
+		return fmt.Errorf("vhu: sendStructReply: unsupported type %T", v)
 	}
 	buf := make([]byte, 12+len(payload))
 	binary.LittleEndian.PutUint32(buf[0:], req.Request)
@@ -539,7 +539,7 @@ func readPayload(payload []byte, v interface{}) error {
 		val.AvailUAddr = binary.LittleEndian.Uint64(payload[24:])
 		val.LogGAddr = binary.LittleEndian.Uint64(payload[32:])
 	default:
-		return fmt.Errorf("vhu: readPayload: tipo no soportado %T", v)
+		return fmt.Errorf("vhu: readPayload: unsupported type %T", v)
 	}
 	return nil
 }

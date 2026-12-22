@@ -112,51 +112,51 @@ func parseKV(line string) (key, val string, ok bool) {
 func validate(p Profile) []string {
 	var errs []string
 	if p.Name == "" {
-		errs = append(errs, "name vacío")
+		errs = append(errs, "name is empty")
 	}
 	if p.VCPUs <= 0 {
-		errs = append(errs, fmt.Sprintf("vcpus=%d debe ser >0", p.VCPUs))
+		errs = append(errs, fmt.Sprintf("vcpus=%d must be >0", p.VCPUs))
 	}
 	if p.RAMGiB <= 0 {
-		errs = append(errs, fmt.Sprintf("ram_gib=%d debe ser >0", p.RAMGiB))
+		errs = append(errs, fmt.Sprintf("ram_gib=%d must be >0", p.RAMGiB))
 	}
 	if p.NUMANodes < 2 {
-		errs = append(errs, fmt.Sprintf("numa_nodes=%d debe ser >=2 (mínimo 2 nodos DSM)", p.NUMANodes))
+		errs = append(errs, fmt.Sprintf("numa_nodes=%d must be >=2 (minimum 2 DSM nodes)", p.NUMANodes))
 	}
 	if p.DiskGiB <= 0 {
-		errs = append(errs, fmt.Sprintf("disk_gib=%d debe ser >0", p.DiskGiB))
+		errs = append(errs, fmt.Sprintf("disk_gib=%d must be >0", p.DiskGiB))
 	}
 	if p.MinDSMNodes < 2 {
-		errs = append(errs, fmt.Sprintf("constraints.min_dsm_nodes=%d debe ser >=2", p.MinDSMNodes))
+		errs = append(errs, fmt.Sprintf("constraints.min_dsm_nodes=%d must be >=2", p.MinDSMNodes))
 	}
 	if p.MinDSMNodes > p.NUMANodes {
-		errs = append(errs, fmt.Sprintf("constraints.min_dsm_nodes=%d excede numa_nodes=%d", p.MinDSMNodes, p.NUMANodes))
+		errs = append(errs, fmt.Sprintf("constraints.min_dsm_nodes=%d exceeds numa_nodes=%d", p.MinDSMNodes, p.NUMANodes))
 	}
 	if p.MaxVCPUsPerNode <= 0 {
-		errs = append(errs, fmt.Sprintf("constraints.max_vcpus_per_node=%d debe ser >0", p.MaxVCPUsPerNode))
+		errs = append(errs, fmt.Sprintf("constraints.max_vcpus_per_node=%d must be >0", p.MaxVCPUsPerNode))
 	}
 	if maxV := p.NUMANodes * p.MaxVCPUsPerNode; p.VCPUs > maxV {
-		errs = append(errs, fmt.Sprintf("vcpus=%d excede numa_nodes(%d)*max_vcpus_per_node(%d)=%d",
+		errs = append(errs, fmt.Sprintf("vcpus=%d exceeds numa_nodes(%d)*max_vcpus_per_node(%d)=%d",
 			p.VCPUs, p.NUMANodes, p.MaxVCPUsPerNode, maxV))
 	}
 	if p.NUMANodes > 0 && p.RAMGiB%p.NUMANodes != 0 {
-		errs = append(errs, fmt.Sprintf("ram_gib=%d no divisible por numa_nodes=%d (distribución NUMA uniforme)",
+		errs = append(errs, fmt.Sprintf("ram_gib=%d not divisible by numa_nodes=%d (uniform NUMA distribution)",
 			p.RAMGiB, p.NUMANodes))
 	}
 	return errs
 }
 
 func main() {
-	path := flag.String("profiles", "deploy/lab/machine-profiles.yaml", "ruta al archivo de perfiles")
+	path := flag.String("profiles", "deploy/lab/machine-profiles.yaml", "path to the profiles file")
 	flag.Parse()
 
 	profiles, err := parseProfiles(*path)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error leyendo %s: %v\n", *path, err)
+		fmt.Fprintf(os.Stderr, "error reading %s: %v\n", *path, err)
 		os.Exit(1)
 	}
 	if len(profiles) == 0 {
-		fmt.Fprintln(os.Stderr, "no se encontraron perfiles en", *path)
+		fmt.Fprintln(os.Stderr, "no profiles found in", *path)
 		os.Exit(1)
 	}
 
@@ -164,7 +164,7 @@ func main() {
 	exitCode := 0
 	for _, p := range profiles {
 		if seen[p.Name] {
-			fmt.Fprintf(os.Stderr, "ERROR: perfil duplicado %q\n", p.Name)
+			fmt.Fprintf(os.Stderr, "ERROR: duplicate profile %q\n", p.Name)
 			exitCode = 1
 		}
 		seen[p.Name] = true

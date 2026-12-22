@@ -19,19 +19,19 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", ":9101", "dirección de escucha")
-	node := flag.String("node", "node-1", "id del nodo")
-	discover := flag.Bool("discover", true, "descubrir hardware real (Linux); false = usar -cores/-ram-gib")
-	cores := flag.Int("cores", 0, "núcleos del nodo (override; requerido si -discover=false)")
-	ramGiB := flag.Int("ram-gib", 0, "RAM en GiB (override; opcional)")
+	addr := flag.String("addr", ":9101", "listen address")
+	node := flag.String("node", "node-1", "node id")
+	discover := flag.Bool("discover", true, "discover real hardware (Linux); false = use -cores/-ram-gib")
+	cores := flag.Int("cores", 0, "node cores (override; required if -discover=false)")
+	ramGiB := flag.Int("ram-gib", 0, "RAM in GiB (override; optional)")
 	flag.Parse()
 
 	if *node == "" {
-		slog.Error("flag inválido: -node no puede estar vacío")
+		slog.Error("invalid flag: -node cannot be empty")
 		os.Exit(2)
 	}
 	if *cores < 0 || *ramGiB < 0 {
-		slog.Error("flags inválidos: -cores y -ram-gib deben ser >= 0")
+		slog.Error("invalid flags: -cores and -ram-gib must be >= 0")
 		os.Exit(2)
 	}
 
@@ -46,7 +46,7 @@ func main() {
 		}
 	} else {
 		if *cores <= 0 {
-			slog.Error("con -discover=false debes pasar -cores > 0")
+			slog.Error("with -discover=false you must pass -cores > 0")
 			os.Exit(2)
 		}
 		a = agentpkg.New(*node, "manual", uint32(*cores), uint64(*ramGiB)<<30, false)
@@ -64,7 +64,7 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 	if err := serve.Run(srv, "agent/"+*node); err != nil {
-		slog.Error("agente terminó con error", "err", err)
+		slog.Error("agent exited with error", "err", err)
 		os.Exit(1)
 	}
 }

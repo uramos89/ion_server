@@ -24,7 +24,7 @@ func Run(srv *http.Server, name string) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("escuchando", "service", name, "addr", srv.Addr)
+		slog.Info("listening", "service", name, "addr", srv.Addr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
@@ -34,7 +34,7 @@ func Run(srv *http.Server, name string) error {
 	case err := <-errCh:
 		return err
 	case <-ctx.Done():
-		slog.Info("apagando (señal recibida)", "service", name)
+		slog.Info("shutting down (signal received)", "service", name)
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return srv.Shutdown(shutdownCtx)
@@ -49,7 +49,7 @@ func RunTLS(srv *http.Server, name, certFile, keyFile string) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("escuchando TLS", "service", name, "addr", srv.Addr, "cert", certFile)
+		slog.Info("listening TLS", "service", name, "addr", srv.Addr, "cert", certFile)
 		if err := srv.ListenAndServeTLS(certFile, keyFile); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
@@ -59,7 +59,7 @@ func RunTLS(srv *http.Server, name, certFile, keyFile string) error {
 	case err := <-errCh:
 		return err
 	case <-ctx.Done():
-		slog.Info("apagando (señal recibida)", "service", name)
+		slog.Info("shutting down (signal received)", "service", name)
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return srv.Shutdown(shutdownCtx)

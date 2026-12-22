@@ -57,7 +57,7 @@ func TestJwtKidMissing(t *testing.T) {
 	tok := mintRS256(t, priv, "alice", RoleViewer, time.Now().Add(time.Hour))
 	kid := jwtKid(tok)
 	if kid != "" {
-		t.Fatalf("jwtKid sin kid: got %q want %q", kid, "")
+		t.Fatalf("jwtKid without kid: got %q want %q", kid, "")
 	}
 }
 
@@ -106,7 +106,7 @@ func TestFetchJWKSByKid(t *testing.T) {
 		t.Fatalf("FetchJWKSByKid: %v", err)
 	}
 	if got.N.Cmp(priv2.PublicKey.N) != 0 {
-		t.Fatal("FetchJWKSByKid: devolvió la clave incorrecta (N no coincide con key-002)")
+		t.Fatal("FetchJWKSByKid: returned the wrong key (N does not match key-002)")
 	}
 }
 
@@ -125,7 +125,7 @@ func TestFetchJWKSByKidNotFound(t *testing.T) {
 	defer srv.Close()
 
 	if _, err := FetchJWKSByKid(context.Background(), srv.URL, "key-999"); err == nil {
-		t.Fatal("se esperaba error cuando kid no existe en el JWKS")
+		t.Fatal("expected an error when kid does not exist in the JWKS")
 	}
 }
 
@@ -150,18 +150,18 @@ func TestJWKSCacheGet(t *testing.T) {
 
 	key1, err := cache.Get(context.Background(), srv.URL, "k1")
 	if err != nil {
-		t.Fatalf("primera Get: %v", err)
+		t.Fatalf("first Get: %v", err)
 	}
 	key2, err := cache.Get(context.Background(), srv.URL, "k1")
 	if err != nil {
-		t.Fatalf("segunda Get: %v", err)
+		t.Fatalf("second Get: %v", err)
 	}
 
 	if key1 != key2 {
-		t.Fatal("JWKSCache: la segunda llamada debería devolver el mismo puntero (cache hit)")
+		t.Fatal("JWKSCache: the second call should return the same pointer (cache hit)")
 	}
 	if fetchCount.Load() != 1 {
-		t.Fatalf("JWKSCache: se esperaba 1 fetch, got %d", fetchCount.Load())
+		t.Fatalf("JWKSCache: expected 1 fetch, got %d", fetchCount.Load())
 	}
 }
 
@@ -184,14 +184,14 @@ func TestJWKSCacheTTLExpiry(t *testing.T) {
 	cache := NewJWKSCache(10 * time.Millisecond) // very short TTL for the test
 
 	if _, err := cache.Get(context.Background(), srv.URL, "k1"); err != nil {
-		t.Fatalf("primera Get: %v", err)
+		t.Fatalf("first Get: %v", err)
 	}
 	time.Sleep(20 * time.Millisecond) // wait for the TTL to expire
 	if _, err := cache.Get(context.Background(), srv.URL, "k1"); err != nil {
-		t.Fatalf("segunda Get tras expiración: %v", err)
+		t.Fatalf("second Get after expiry: %v", err)
 	}
 
 	if fetchCount.Load() != 2 {
-		t.Fatalf("JWKSCache expiración: se esperaban 2 fetches, got %d", fetchCount.Load())
+		t.Fatalf("JWKSCache expiry: expected 2 fetches, got %d", fetchCount.Load())
 	}
 }

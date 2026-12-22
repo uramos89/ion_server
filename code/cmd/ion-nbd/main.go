@@ -23,37 +23,37 @@ import (
 )
 
 func main() {
-	addr   := flag.String("addr", ":10809", "dirección TCP de escucha (NBD puerto estándar 10809)")
-	socket := flag.String("socket", "", "si no vacío, escuchar en este socket Unix en lugar de TCP (e.g. /run/ion-nbd.sock)")
-	image  := flag.String("image", "/var/lib/ion/guest.img", "ruta a la imagen de disco (qcow2 raw, cualquier formato que sea un archivo regular)")
+	addr := flag.String("addr", ":10809", "TCP listen address (standard NBD port 10809)")
+	socket := flag.String("socket", "", "if not empty, listen on this Unix socket instead of TCP (e.g. /run/ion-nbd.sock)")
+	image := flag.String("image", "/var/lib/ion/guest.img", "path to the disk image (qcow2 raw; any format that is a regular file)")
 	flag.Parse()
 
 	f, err := os.OpenFile(*image, os.O_RDWR, 0o600)
 	if err != nil {
-		slog.Error("no se pudo abrir la imagen de disco", "image", *image, "err", err)
+		slog.Error("could not open disk image", "image", *image, "err", err)
 		os.Exit(1)
 	}
 	defer f.Close()
 
 	info, err := f.Stat()
 	if err != nil {
-		slog.Error("stat de imagen fallido", "err", err)
+		slog.Error("image stat failed", "err", err)
 		os.Exit(1)
 	}
 	diskSize := uint64(info.Size())
-	slog.Info("imagen de disco abierta", "path", *image, "size_gib", diskSize>>30)
+	slog.Info("disk image opened", "path", *image, "size_gib", diskSize>>30)
 
 	var ln net.Listener
 	if *socket != "" {
 		_ = os.Remove(*socket) // clean up any previous socket if it exists
 		ln, err = net.Listen("unix", *socket)
-		slog.Info("NBD escuchando en socket Unix", "socket", *socket)
+		slog.Info("NBD listening on Unix socket", "socket", *socket)
 	} else {
 		ln, err = net.Listen("tcp", *addr)
-		slog.Info("NBD escuchando en TCP", "addr", *addr)
+		slog.Info("NBD listening on TCP", "addr", *addr)
 	}
 	if err != nil {
-		slog.Error("error abriendo listener", "err", err)
+		slog.Error("error opening listener", "err", err)
 		os.Exit(1)
 	}
 
@@ -64,12 +64,12 @@ func main() {
 	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGINT)
 	go func() {
 		<-sigCh
-		slog.Info("señal recibida; cerrando NBD server")
+		slog.Info("signal received; closing NBD server")
 		_ = srv.Close()
 	}()
 
 	if err := srv.Serve(); err != nil {
 		// net.ErrClosed is normal after a Close() induced by a signal.
-		slog.Info("NBD server terminado", "reason", err)
+		slog.Info("NBD server terminated", "reason", err)
 	}
 }

@@ -48,10 +48,10 @@ func TestTCPRoundTripBinary(t *testing.T) {
 			t.Fatalf("send %d: %v", i, err)
 		}
 		if resp.Kind != protocol.Resp || resp.Page != i || resp.Value != int64(i)+1 || resp.From != 99 {
-			t.Fatalf("campos inesperados en %d: %+v", i, protocol.Msg{Kind: resp.Kind, Page: resp.Page, Value: resp.Value, From: resp.From})
+			t.Fatalf("unexpected fields at %d: %+v", i, protocol.Msg{Kind: resp.Kind, Page: resp.Page, Value: resp.Value, From: resp.From})
 		}
 		if !bytes.Equal(resp.Data, page) {
-			t.Fatalf("data mismatch en %d: len got=%d want=%d", i, len(resp.Data), len(page))
+			t.Fatalf("data mismatch at %d: len got=%d want=%d", i, len(resp.Data), len(page))
 		}
 	}
 }
@@ -67,7 +67,7 @@ func TestTCPEmptyData(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	if resp.Value != 42 || len(resp.Data) != 0 {
-		t.Fatalf("esperaba Value=42 sin Data, got %+v (len data %d)", resp, len(resp.Data))
+		t.Fatalf("expected Value=42 without Data, got %+v (len data %d)", resp, len(resp.Data))
 	}
 }
 
@@ -135,10 +135,10 @@ func TestMemRoundTrip(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	if resp.Value != 11 {
-		t.Fatalf("esperaba 11, got %d", resp.Value)
+		t.Fatalf("expected 11, got %d", resp.Value)
 	}
 	if _, err := m.Send(9, protocol.Msg{}); err == nil {
-		t.Fatal("esperaba error para nodo no registrado")
+		t.Fatal("expected error for unregistered node")
 	}
 }
 
@@ -149,18 +149,18 @@ func TestReadFrameGuards(t *testing.T) {
 	// (a) length > maxFrame and (b) length < bodyFixed -> "invalid frame"
 	for _, n := range []uint32{maxFrame + 1, bodyFixed - 1} {
 		if _, err := readFrame(bytes.NewReader(prefix(n))); err == nil {
-			t.Fatalf("marco con len=%d debió rechazarse", n)
+			t.Fatalf("frame with len=%d should have been rejected", n)
 		}
 	}
 	// (c) declared DataLen greater than the actual bytes of the body
 	body := make([]byte, bodyFixed)
 	binary.BigEndian.PutUint32(body[1+8+8+8:], 1000) // DataLen=1000 without data
 	if _, err := readFrame(bytes.NewReader(append(prefix(bodyFixed), body...))); err == nil {
-		t.Fatal("DataLen > marco debió rechazarse")
+		t.Fatal("DataLen > frame should have been rejected")
 	}
 	// (d) truncated body: declares bodyFixed but delivers less -> unexpected EOF
 	if _, err := readFrame(bytes.NewReader(append(prefix(bodyFixed), make([]byte, 10)...))); err == nil {
-		t.Fatal("marco truncado debió fallar")
+		t.Fatal("truncated frame should have failed")
 	}
 }
 
@@ -172,7 +172,7 @@ func TestTCPSendUnconfiguredNode(t *testing.T) {
 	}
 	defer srv.Close()
 	if _, err := srv.Send(5, protocol.Msg{Kind: protocol.ReadReq}); err == nil {
-		t.Fatal("Send a un nodo no configurado debió devolver error (no panic)")
+		t.Fatal("Send to an unconfigured node should return an error (no panic)")
 	}
 }
 
@@ -199,7 +199,7 @@ func TestTCPRetryStalePooledConn(t *testing.T) {
 	//    and retries with a new connection -> success
 	resp, err := cli.Send(0, protocol.Msg{Kind: protocol.ReadReq, Value: 41})
 	if err != nil {
-		t.Fatalf("el retry debió reconectar: %v", err)
+		t.Fatalf("retry should have reconnected: %v", err)
 	}
 	if resp.Value != 42 {
 		t.Fatalf("got %d, want 42", resp.Value)

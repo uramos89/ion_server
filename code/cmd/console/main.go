@@ -18,13 +18,13 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", ":9080", "dirección de escucha de la consola")
-	backend := flag.String("backend", "http://127.0.0.1:9090", "URL base del backend del plano de control")
+	addr := flag.String("addr", ":9080", "console listen address")
+	backend := flag.String("backend", "http://127.0.0.1:9090", "base URL of the control-plane backend")
 	flag.Parse()
 
 	h, err := consolepkg.Handler(*backend)
 	if err != nil {
-		slog.Error("backend URL inválida", "backend", *backend, "err", err)
+		slog.Error("invalid backend URL", "backend", *backend, "err", err)
 		os.Exit(2)
 	}
 	slog.Info("ION console", "addr", *addr, "backend", *backend)
@@ -36,7 +36,7 @@ func main() {
 		// No WriteTimeout: there is an SSE proxy (long-lived stream).
 	}
 	if err := serve.Run(srv, "console"); err != nil {
-		slog.Error("consola terminó con error", "err", err)
+		slog.Error("console exited with error", "err", err)
 		os.Exit(1)
 	}
 }

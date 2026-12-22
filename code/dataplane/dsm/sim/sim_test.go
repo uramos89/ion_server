@@ -27,7 +27,7 @@ func TestConcurrentRMWNoLostUpdates(t *testing.T) {
 	got := c.Read(0, 0)
 	want := int64(nodes * iters)
 	if got != want {
-		t.Fatalf("RMW concurrente perdió actualizaciones: got=%d want=%d", got, want)
+		t.Fatalf("concurrent RMW lost updates: got=%d want=%d", got, want)
 	}
 }
 
@@ -36,11 +36,11 @@ func TestWriteInvalidatesStaleReads(t *testing.T) {
 	c := NewCluster(2, 1)
 	c.Write(0, 0, 42)
 	if v := c.Read(1, 0); v != 42 {
-		t.Fatalf("lectura tras write: got=%d want=42", v)
+		t.Fatalf("read after write: got=%d want=42", v)
 	}
 	c.Write(0, 0, 43) // must invalidate the Shared copy of node 1
 	if v := c.Read(1, 0); v != 43 {
-		t.Fatalf("lectura obsoleta tras invalidación: got=%d want=43", v)
+		t.Fatalf("stale read after invalidation: got=%d want=43", v)
 	}
 }
 
@@ -52,10 +52,10 @@ func TestRepeatedReadIsLocalHit(t *testing.T) {
 	_ = c.Read(1, 0) // local hit
 	after := c.Metrics()
 	if after.Local != before.Local+1 {
-		t.Fatalf("la relectura debió ser acierto local: local %d -> %d", before.Local, after.Local)
+		t.Fatalf("the re-read should have been a local hit: local %d -> %d", before.Local, after.Local)
 	}
 	if after.Remote != before.Remote {
-		t.Fatalf("la relectura no debió generar acceso remoto")
+		t.Fatalf("the re-read should not have generated remote access")
 	}
 }
 
@@ -74,13 +74,13 @@ func TestProducerConsumer(t *testing.T) {
 	for {
 		v := c.Read(1, 0)
 		if v < last {
-			t.Fatalf("consumidor vio valor decreciente: %d < %d", v, last)
+			t.Fatalf("consumer saw a decreasing value: %d < %d", v, last)
 		}
 		last = v
 		select {
 		case <-done:
 			if final := c.Read(1, 0); final != N {
-				t.Fatalf("valor final: got=%d want=%d", final, N)
+				t.Fatalf("final value: got=%d want=%d", final, N)
 			}
 			return
 		default:
@@ -106,7 +106,7 @@ func TestLocalityImprovesHitRate(t *testing.T) {
 		}
 	}
 	if part.Metrics().LocalHitRate() <= shared.Metrics().LocalHitRate() {
-		t.Fatalf("la localidad debió mejorar la tasa de aciertos: part=%.3f shared=%.3f",
+		t.Fatalf("locality should have improved the hit rate: part=%.3f shared=%.3f",
 			part.Metrics().LocalHitRate(), shared.Metrics().LocalHitRate())
 	}
 }

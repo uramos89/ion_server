@@ -98,21 +98,21 @@ type Region struct {
 // trigger fetch and are resolved transparently.
 func New(npages int, fetch Fetch) (*Region, error) {
 	if npages <= 0 {
-		return nil, fmt.Errorf("uffd: npages debe ser > 0")
+		return nil, fmt.Errorf("uffd: npages must be > 0")
 	}
 	size := C.uint64_t(npages * PageSize)
 	base := C.mmap_anon(size)
 	if base == nil {
-		return nil, fmt.Errorf("uffd: mmap anónimo falló")
+		return nil, fmt.Errorf("uffd: anonymous mmap failed")
 	}
 	fd := C.uffd_create()
 	if fd < 0 {
 		C.munmap(base, size)
-		return nil, fmt.Errorf("uffd: userfaultfd no disponible (rc=%d); ¿vm.unprivileged_userfaultfd?", int(fd))
+		return nil, fmt.Errorf("uffd: userfaultfd not available (rc=%d); check vm.unprivileged_userfaultfd", int(fd))
 	}
 	if C.uffd_register(fd, base, size) != 0 {
 		C.region_close(fd, base, size)
-		return nil, fmt.Errorf("uffd: UFFDIO_REGISTER falló")
+		return nil, fmt.Errorf("uffd: UFFDIO_REGISTER failed")
 	}
 	r := &Region{base: unsafe.Pointer(base), bytes: npages * PageSize, npages: npages, fd: fd, fetch: fetch}
 	go r.serve()

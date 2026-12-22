@@ -29,28 +29,28 @@ import (
 
 func main() {
 	role := flag.String("role", "mem", "home | mem")
-	id := flag.Int("id", 0, "id de este nodo")
-	n := flag.Int("n", 2, "número de nodos")
-	listen := flag.String("listen", ":9600", "dirección de escucha")
-	peers := flag.String("peers", "", "ip:port por id, separadas por coma")
-	rounds := flag.Int("rounds", 8, "home: nº de escrituras; mem: nº de lecturas")
-	interval := flag.Duration("interval", 1*time.Second, "intervalo entre operaciones")
+	id := flag.Int("id", 0, "id of this node")
+	n := flag.Int("n", 2, "number of nodes")
+	listen := flag.String("listen", ":9600", "listen address")
+	peers := flag.String("peers", "", "ip:port per id, comma-separated")
+	rounds := flag.Int("rounds", 8, "home: number of writes; mem: number of reads")
+	interval := flag.Duration("interval", 1*time.Second, "interval between operations")
 	flag.Parse()
 
 	addrs := splitNonEmpty(*peers)
 	if *id < 0 || *id >= *n || len(addrs) != *n {
-		fmt.Fprintf(os.Stderr, "flags inválidos: -id en [0,%d) y -peers con %d direcciones\n", *n, *n)
+		fmt.Fprintf(os.Stderr, "invalid flags: -id in [0,%d) and -peers with %d addresses\n", *n, *n)
 		os.Exit(2)
 	}
 
 	nd, err := bytedsm.NewNode(*id, *n, *listen)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "no se pudo arrancar el nodo:", err)
+		fmt.Fprintln(os.Stderr, "could not start node:", err)
 		os.Exit(1)
 	}
 	defer nd.Close()
 	nd.SetPeers(addrs)
-	fmt.Printf("bytedsm node %d (%s) en %s; peers=%v\n", *id, *role, nd.Addr(), addrs)
+	fmt.Printf("bytedsm node %d (%s) on %s; peers=%v\n", *id, *role, nd.Addr(), addrs)
 	time.Sleep(3 * time.Second) // let both come up
 
 	switch *role {
@@ -64,7 +64,7 @@ func main() {
 			if err := nd.Write(0, buf); err != nil {
 				fmt.Fprintln(os.Stderr, "Write:", err)
 			} else {
-				fmt.Printf("home: escribió page0 = %d (invalida copias remotas)\n", val)
+				fmt.Printf("home: wrote page0 = %d (invalidates remote copies)\n", val)
 			}
 			time.Sleep(*interval)
 		}
@@ -97,22 +97,22 @@ func main() {
 			time.Sleep(*interval)
 		}
 		fmt.Println("==================================================================")
-		fmt.Println(" ION Server — Memoria compartida COHERENTE entre máquinas (cross-host)")
+		fmt.Println(" ION Server — COHERENT shared memory between machines (cross-host)")
 		fmt.Println("==================================================================")
-		fmt.Printf(" Valores distintos vistos en mem[0]: %d   secuencia=%v\n", len(seen), seq)
+		fmt.Printf(" Distinct values seen in mem[0]: %d   sequence=%v\n", len(seen), seq)
 		ok := len(seen) >= 3
-		fmt.Printf(" Coherencia (las escrituras del home se ven en mem) ... %s\n", verdict(ok))
+		fmt.Printf(" Coherence (home writes are seen in mem) ........ %s\n", verdict(ok))
 		m := nd.Metrics()
-		fmt.Printf(" mem: local=%d remote=%d invalidaciones=%d faults=%d\n", m.Local, m.Remote, m.Invalidations, region.Faults())
-		fmt.Println(" La memoria de este nodo está respaldada por la DSM coherente; las")
-		fmt.Println(" escrituras remotas se propagan transparentes vía userfaultfd.")
+		fmt.Printf(" mem: local=%d remote=%d invalidations=%d faults=%d\n", m.Local, m.Remote, m.Invalidations, region.Faults())
+		fmt.Println(" This node memory is backed by the coherent DSM; remote")
+		fmt.Println(" writes propagate transparently via userfaultfd.")
 		fmt.Println("==================================================================")
 		if !ok {
 			os.Exit(1)
 		}
 
 	default:
-		fmt.Fprintln(os.Stderr, "role inválido (home|mem)")
+		fmt.Fprintln(os.Stderr, "invalid role (home|mem)")
 		os.Exit(2)
 	}
 }
@@ -129,7 +129,7 @@ func splitNonEmpty(s string) []string {
 
 func verdict(ok bool) string {
 	if ok {
-		return "OK COHERENTE"
+		return "OK COHERENT"
 	}
-	return "no concluyente (revisar timing/red)"
+	return "inconclusive (check timing/network)"
 }

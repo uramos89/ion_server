@@ -41,7 +41,7 @@ The determinant of viability is **network-coherent distributed shared memory**: 
 ## Known state of this snapshot (verified in GitHub CI, 2026-12-21)
 
 - **Build and pass tests:** the DSM packages (`dataplane/dsm/...`, `bytedsm`, `pageserver`, `io/...`), the agent, the metrics exporter, the type contract and several demo binaries (`dsm-node`, `dsm-cluster`, `dsm-spike`, `dsm-latency`, `agent`, `console`).
-- **Do not build yet:** `control-plane/backend` (and therefore `cmd/backend`) and `cmd/ion-vm`: they reference undefined fields and types (`NodeHealths`, `Topology`). These are defects in the original code and were not fixed in this snapshot.
+- **Do not build yet:** `control-plane/backend` (and therefore `cmd/backend`) and `cmd/ion-vm`: they reference undefined fields and types (`NodeHealths`, `Topology`), and the backend tests also reference an undefined helper (`mintRS256`). These are defects in the original code and were not fixed in this snapshot.
 - **`dataplane/uffd`:** its test fails in the CI environment (it requires `userfaultfd` and privileges).
 - `ion-fuse-node` sits behind the `fuse` build tag and requires adding an external dependency.
 

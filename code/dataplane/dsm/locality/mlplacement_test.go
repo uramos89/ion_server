@@ -17,7 +17,7 @@ func TestMLLearnsShift(t *testing.T) {
 	}
 	to, ok := ml.Recommend(page, home)
 	if !ok || to != 1 {
-		t.Fatalf("fase 1: debió recomendar nodo 1, got (to=%d, ok=%v)", to, ok)
+		t.Fatalf("phase 1: should have recommended node 1, got (to=%d, ok=%v)", to, ok)
 	}
 
 	// Phase 2: node 2 takes the lead with 60 recent accesses.
@@ -26,7 +26,7 @@ func TestMLLearnsShift(t *testing.T) {
 	}
 	to, ok = ml.Recommend(page, home)
 	if !ok || to != 2 {
-		t.Fatalf("fase 2: debió cambiar a nodo 2, got (to=%d, ok=%v)", to, ok)
+		t.Fatalf("phase 2: should have switched to node 2, got (to=%d, ok=%v)", to, ok)
 	}
 }
 
@@ -43,7 +43,7 @@ func TestMLFallbackWhenLowConfidence(t *testing.T) {
 	}
 	// The ML and the fallback do not recommend: accesses are spread out.
 	if _, ok := ml.Recommend(0, 0); ok {
-		t.Fatal("no debió recomendar con accesos repartidos (confianza baja)")
+		t.Fatal("should not recommend with spread accesses (low confidence)")
 	}
 }
 
@@ -59,7 +59,7 @@ func TestMLMinHits(t *testing.T) {
 	}
 	to, ok := ml.Recommend(1, 0)
 	if !ok || to != 2 {
-		t.Fatalf("debió usar fallback y recomendar nodo 2, got (to=%d, ok=%v)", to, ok)
+		t.Fatalf("should have used the fallback and recommended node 2, got (to=%d, ok=%v)", to, ok)
 	}
 }
 
@@ -71,7 +71,7 @@ func TestMLNoRecommendWhenAlreadyHome(t *testing.T) {
 		ml.Record(3, 0) // node 0 dominates
 	}
 	if _, ok := ml.Recommend(3, 0); ok { // home=0 is already the best → no movement
-		t.Fatal("no debió recomendar: el home ya es el accesor dominante")
+		t.Fatal("should not recommend: the home is already the dominant accessor")
 	}
 }
 
@@ -84,6 +84,6 @@ func TestMLRecommendations(t *testing.T) {
 	home := func(p int) int { return 0 }
 	recs := ml.Recommendations(home)
 	if len(recs) != 1 || recs[0].Page != 10 || recs[0].To != 3 {
-		t.Fatalf("recomendaciones inesperadas: %+v", recs)
+		t.Fatalf("unexpected recommendations: %+v", recs)
 	}
 }

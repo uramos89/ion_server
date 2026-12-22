@@ -22,7 +22,7 @@ func TestByteReadWriteLocalHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got, want) {
-		t.Fatalf("read local: contenido distinto al escrito")
+		t.Fatalf("read local: content differs from what was written")
 	}
 }
 
@@ -37,7 +37,7 @@ func TestByteCoherenceCrossNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p0[0] != 0 {
-		t.Fatalf("estado inicial: got=%d want=0", p0[0])
+		t.Fatalf("initial state: got=%d want=0", p0[0])
 	}
 	if err := nodes[0].Write(0, bytes.Repeat([]byte{0xAB}, PageSize)); err != nil { // invalidates node1
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestByteCoherenceCrossNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p1[0] != 0xAB || p1[PageSize-1] != 0xAB {
-		t.Fatalf("incoherente: el lector no vio el dato nuevo (got %d, want 0xAB)", p1[0])
+		t.Fatalf("incoherent: the reader did not see the new data (got %d, want 0xAB)", p1[0])
 	}
 }
 
@@ -68,10 +68,10 @@ func TestByteOnInvalidate(t *testing.T) {
 	select {
 	case p := <-got:
 		if p != 0 {
-			t.Fatalf("onInvalidate página inesperada: %d", p)
+			t.Fatalf("onInvalidate unexpected page: %d", p)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("onInvalidate no se disparó")
+		t.Fatal("onInvalidate did not fire")
 	}
 }
 

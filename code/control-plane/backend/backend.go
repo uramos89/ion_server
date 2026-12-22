@@ -41,8 +41,8 @@ type Backend struct {
 	Token     string // RBAC legacy: static bearer; empty = no auth (PoC only)
 	JWTSecret []byte // US-120: if != nil, RBAC by role via JWT HS256 (takes precedence over Token)
 	JWKSurl   string // US-120 RS256: if != "" and JWTSecret == nil, uses OIDC RS256 via JWKS
-	jwksMu sync.Mutex
-	jwksC  *JWKSCache // TTL cache for JWKS; lazily initialized in getJWKSKey
+	jwksMu    sync.Mutex
+	jwksC     *JWKSCache // TTL cache for JWKS; lazily initialized in getJWKSKey
 	Client    *http.Client
 	Log       *slog.Logger
 
@@ -93,7 +93,7 @@ func (b *Backend) AggregateCtx(ctx context.Context) (AggregateResult, error) {
 		inv, err := b.fetchInventory(ctx, base)
 		if err != nil {
 			res.Unreachable = append(res.Unreachable, base)
-			b.logger().Warn("agente no alcanzable; excluido de la vista", "agent", base, "err", err)
+			b.logger().Warn("agent unreachable; excluded from the view", "agent", base, "err", err)
 			continue
 		}
 		res.Reached = append(res.Reached, inv.NodeID)
@@ -119,7 +119,7 @@ func (b *Backend) AggregateCtx(ctx context.Context) (AggregateResult, error) {
 		res.View.LocalityHitRate = float64(localAcc) / float64(t)
 	}
 	if len(b.AgentURLs) > 0 && len(res.Reached) == 0 {
-		return res, fmt.Errorf("ningún agente alcanzable (%d configurados)", len(b.AgentURLs))
+		return res, fmt.Errorf("no agent reachable (%d configured)", len(b.AgentURLs))
 	}
 	return res, nil
 }
@@ -136,7 +136,7 @@ func (b *Backend) fetchInventory(ctx context.Context, base string) (ionv1.NodeIn
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return inv, fmt.Errorf("agente %s: status %d", base, resp.StatusCode)
+		return inv, fmt.Errorf("agent %s: status %d", base, resp.StatusCode)
 	}
 	return inv, json.NewDecoder(resp.Body).Decode(&inv)
 }
@@ -153,7 +153,7 @@ func (b *Backend) fetchHealth(ctx context.Context, base string) (ionv1.HealthSam
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return h, fmt.Errorf("agente %s: health status %d", base, resp.StatusCode)
+		return h, fmt.Errorf("agent %s: health status %d", base, resp.StatusCode)
 	}
 	return h, json.NewDecoder(resp.Body).Decode(&h)
 }
@@ -170,7 +170,7 @@ func (b *Backend) fetchStats(ctx context.Context, base string) (nodeStats, error
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return st, fmt.Errorf("agente %s: stats status %d", base, resp.StatusCode)
+		return st, fmt.Errorf("agent %s: stats status %d", base, resp.StatusCode)
 	}
 	return st, json.NewDecoder(resp.Body).Decode(&st)
 }
@@ -209,18 +209,18 @@ func (b *Backend) auth(sc scope, next http.HandlerFunc) http.HandlerFunc {
 		if len(b.JWTSecret) > 0 {
 			authz := r.Header.Get("Authorization")
 			if !strings.HasPrefix(authz, "Bearer ") {
-				b.logger().Warn("RBAC: falta bearer JWT", "path", r.URL.Path)
+				b.logger().Warn("RBAC: missing bearer JWT", "path", r.URL.Path)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 			claims, err := parseJWTHS256(strings.TrimPrefix(authz, "Bearer "), b.JWTSecret, time.Now())
 			if err != nil {
-				b.logger().Warn("RBAC: JWT inválido", "path", r.URL.Path, "err", err)
+				b.logger().Warn("RBAC: invalid JWT", "path", r.URL.Path, "err", err)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 			if roleRank(claims.Role) < sc.minRank() {
-				b.logger().Warn("RBAC: rol insuficiente", "path", r.URL.Path, "sub", claims.Sub, "role", claims.Role)
+				b.logger().Warn("RBAC: insufficient role", "path", r.URL.Path, "sub", claims.Sub, "role", claims.Role)
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
@@ -230,25 +230,25 @@ func (b *Backend) auth(sc scope, next http.HandlerFunc) http.HandlerFunc {
 		if b.JWKSurl != "" && len(b.JWTSecret) == 0 {
 			authz := r.Header.Get("Authorization")
 			if !strings.HasPrefix(authz, "Bearer ") {
-				b.logger().Warn("RBAC RS256: falta bearer JWT", "path", r.URL.Path)
+				b.logger().Warn("RBAC RS256: missing bearer JWT", "path", r.URL.Path)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 			kid := jwtKid(strings.TrimPrefix(authz, "Bearer "))
 			pubKey, err := b.getJWKSKey(r.Context(), kid)
 			if err != nil {
-				b.logger().Warn("RBAC RS256: no se pudo obtener JWKS", "path", r.URL.Path, "err", err)
+				b.logger().Warn("RBAC RS256: could not fetch JWKS", "path", r.URL.Path, "err", err)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 			claims, err := parseJWTRS256(strings.TrimPrefix(authz, "Bearer "), pubKey, time.Now())
 			if err != nil {
-				b.logger().Warn("RBAC RS256: JWT inválido", "path", r.URL.Path, "err", err)
+				b.logger().Warn("RBAC RS256: invalid JWT", "path", r.URL.Path, "err", err)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 			if roleRank(claims.Role) < sc.minRank() {
-				b.logger().Warn("RBAC RS256: rol insuficiente", "path", r.URL.Path, "sub", claims.Sub, "role", claims.Role)
+				b.logger().Warn("RBAC RS256: insufficient role", "path", r.URL.Path, "sub", claims.Sub, "role", claims.Role)
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
@@ -259,7 +259,7 @@ func (b *Backend) auth(sc scope, next http.HandlerFunc) http.HandlerFunc {
 			want := []byte("Bearer " + b.Token)
 			got := []byte(r.Header.Get("Authorization"))
 			if subtle.ConstantTimeCompare(got, want) != 1 {
-				b.logger().Warn("RBAC: petición no autorizada", "path", r.URL.Path, "remote", r.RemoteAddr)
+				b.logger().Warn("RBAC: unauthorized request", "path", r.URL.Path, "remote", r.RemoteAddr)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
@@ -267,7 +267,6 @@ func (b *Backend) auth(sc scope, next http.HandlerFunc) http.HandlerFunc {
 		next(w, r)
 	}
 }
-
 
 func (b *Backend) getJWKSKey(ctx context.Context, kid string) (*rsa.PublicKey, error) {
 	b.jwksMu.Lock()
@@ -285,7 +284,7 @@ func (b *Backend) handleNodes(w http.ResponseWriter, r *http.Request) {
 		if inv, err := b.fetchInventory(r.Context(), base); err == nil {
 			invs = append(invs, inv)
 		} else {
-			b.logger().Warn("inventario no disponible", "agent", base, "err", err)
+			b.logger().Warn("inventory unavailable", "agent", base, "err", err)
 		}
 	}
 	b.writeJSON(w, invs)
@@ -304,16 +303,16 @@ func (b *Backend) handleCompose(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 	var c ionv1.Composition
 	if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
-		http.Error(w, "JSON inválido: "+err.Error(), http.StatusBadRequest)
+		http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	st := b.record(subjectFromCtx(r), "compose: máquina con %d nodos, perfil=%q (PoC: sin datapath, no arranca huésped)", len(c.Nodes), c.Profile)
+	st := b.record(subjectFromCtx(r), "compose: machine with %d nodes, profile=%q (PoC: no datapath, does not start a guest)", len(c.Nodes), c.Profile)
 	b.writeJSON(w, ionv1.MachineRef{MachineID: "machine-" + st.AuditID})
 }
 
 func (b *Backend) handleLifecycle(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		st := b.record(subjectFromCtx(r), "guest %s (PoC: sin datapath, no afecta a ningún huésped real)", action)
+		st := b.record(subjectFromCtx(r), "guest %s (PoC: no datapath, does not affect any real guest)", action)
 		b.writeJSON(w, st)
 	}
 }
@@ -322,10 +321,10 @@ func (b *Backend) handleNodeOp(op string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		if id == "" {
-			http.Error(w, "falta node id", http.StatusBadRequest)
+			http.Error(w, "missing node id", http.StatusBadRequest)
 			return
 		}
-		st := b.record(subjectFromCtx(r), "nodo %s: %s (PoC: registrado, sin migración de páginas/vCPU)", id, op)
+		st := b.record(subjectFromCtx(r), "node %s: %s (PoC: recorded, no page/vCPU migration)", id, op)
 		b.writeJSON(w, st)
 	}
 }
@@ -335,16 +334,16 @@ func (b *Backend) handleSetRole(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 	var req ionv1.SetRoleRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "JSON inválido: "+err.Error(), http.StatusBadRequest)
+		http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	switch req.Role {
 	case "primary", "worker", "spare":
 	default:
-		http.Error(w, "rol inválido (primary|worker|spare)", http.StatusBadRequest)
+		http.Error(w, "invalid role (primary|worker|spare)", http.StatusBadRequest)
 		return
 	}
-	st := b.record(subjectFromCtx(r), "nodo %s: set role=%s (PoC)", id, req.Role)
+	st := b.record(subjectFromCtx(r), "node %s: set role=%s (PoC)", id, req.Role)
 	b.writeJSON(w, st)
 }
 
@@ -353,7 +352,7 @@ func (b *Backend) handleSetRole(w http.ResponseWriter, r *http.Request) {
 func (b *Backend) handleStream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "streaming no soportado", http.StatusInternalServerError)
+		http.Error(w, "streaming not supported", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -405,7 +404,7 @@ func (b *Backend) handleStream(w http.ResponseWriter, r *http.Request) {
 func (b *Backend) handleEvents(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "streaming no soportado", http.StatusInternalServerError)
+		http.Error(w, "streaming not supported", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -468,14 +467,14 @@ func (b *Backend) record(subject, format string, args ...any) ionv1.OpStatus {
 	if len(b.audit) > maxAuditEntries {
 		b.audit = b.audit[len(b.audit)-maxAuditEntries:] // ring buffer: discards the oldest
 	}
-	b.logger().Info("operación de control", "audit_id", st.AuditID, "subject", subject, "msg", st.Message)
+	b.logger().Info("control operation", "audit_id", st.AuditID, "subject", subject, "msg", st.Message)
 	return st
 }
 
 func (b *Backend) writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(v); err != nil {
-		b.logger().Error("codificando respuesta JSON", "err", err)
+		b.logger().Error("encoding JSON response", "err", err)
 	}
 }
 

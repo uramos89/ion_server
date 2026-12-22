@@ -24,10 +24,10 @@ func TestBatchWriteCoherenceAndMessageReduction(t *testing.T) {
 	// node[1] and node[2] read the pages to populate their cache (sharer)
 	for _, p := range batchPages {
 		if _, err := nodes[1].Read(p); err != nil {
-			t.Fatalf("Read inicial node1 page %d: %v", p, err)
+			t.Fatalf("initial Read node1 page %d: %v", p, err)
 		}
 		if _, err := nodes[2].Read(p); err != nil {
-			t.Fatalf("Read inicial node2 page %d: %v", p, err)
+			t.Fatalf("initial Read node2 page %d: %v", p, err)
 		}
 	}
 
@@ -49,7 +49,7 @@ func TestBatchWriteCoherenceAndMessageReduction(t *testing.T) {
 	// Verify that BatchInvalidate was used: there must be 2 (one per sharer, node1 and node2)
 	batchSends := batchAfter - batchBefore
 	if batchSends < 1 {
-		t.Errorf("BatchedInvalidSend: got %d, want >= 1 (esperaba batching)", batchSends)
+		t.Errorf("BatchedInvalidSend: got %d, want >= 1 (expected batching)", batchSends)
 	}
 
 	// Verify the message reduction vs N×sharers individual messages:
@@ -59,9 +59,9 @@ func TestBatchWriteCoherenceAndMessageReduction(t *testing.T) {
 	msgUsed := msgAfter - msgBefore
 	maxIndividual := int64(len(batchPages) * (nNodes - 1))
 	if msgUsed >= maxIndividual {
-		t.Errorf("BatchWrite usó %d mensajes, esperaba < %d (beneficio de batching)", msgUsed, maxIndividual)
+		t.Errorf("BatchWrite used %d messages, expected < %d (batching benefit)", msgUsed, maxIndividual)
 	}
-	t.Logf("BatchWrite: %d mensajes vs %d individual-máximo; %d BatchInvalidate enviados", msgUsed, maxIndividual, batchSends)
+	t.Logf("BatchWrite: %d messages vs %d individual-maximum; %d BatchInvalidate sent", msgUsed, maxIndividual, batchSends)
 
 	// Verify coherence: node[1] and node[2] must see the new values
 	// (their caches were invalidated; they re-read from the origin)

@@ -93,7 +93,7 @@ func parseJWTHS256(token string, secret []byte, now time.Time) (Claims, error) {
 	var c Claims
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return c, fmt.Errorf("jwt: formato inválido (se esperan 3 segmentos)")
+		return c, fmt.Errorf("jwt: invalid format (3 segments expected)")
 	}
 
 	// 1) Signature over "header.payload".
@@ -103,44 +103,44 @@ func parseJWTHS256(token string, secret []byte, now time.Time) (Claims, error) {
 	want := mac.Sum(nil)
 	got, err := base64.RawURLEncoding.DecodeString(parts[2])
 	if err != nil {
-		return c, fmt.Errorf("jwt: firma no decodificable")
+		return c, fmt.Errorf("jwt: signature not decodable")
 	}
 	if subtle.ConstantTimeCompare(got, want) != 1 {
-		return c, fmt.Errorf("jwt: firma inválida")
+		return c, fmt.Errorf("jwt: invalid signature")
 	}
 
 	// 2) Header algorithm (rejects 'none' and asymmetric algorithms not supported here).
 	hdrRaw, err := base64.RawURLEncoding.DecodeString(parts[0])
 	if err != nil {
-		return c, fmt.Errorf("jwt: header no decodificable")
+		return c, fmt.Errorf("jwt: header not decodable")
 	}
 	var hdr struct {
 		Alg string `json:"alg"`
 		Typ string `json:"typ"`
 	}
 	if err := json.Unmarshal(hdrRaw, &hdr); err != nil {
-		return c, fmt.Errorf("jwt: header inválido")
+		return c, fmt.Errorf("jwt: invalid header")
 	}
 	if hdr.Alg != "HS256" {
-		return c, fmt.Errorf("jwt: alg %q no soportado (se exige HS256)", hdr.Alg)
+		return c, fmt.Errorf("jwt: alg %q not supported (HS256 required)", hdr.Alg)
 	}
 
 	// 3) Claims: expiration + known role.
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return c, fmt.Errorf("jwt: payload no decodificable")
+		return c, fmt.Errorf("jwt: payload not decodable")
 	}
 	if err := json.Unmarshal(payload, &c); err != nil {
-		return c, fmt.Errorf("jwt: claims inválidos")
+		return c, fmt.Errorf("jwt: invalid claims")
 	}
 	if c.Exp == 0 {
-		return c, fmt.Errorf("jwt: falta 'exp' (no se aceptan tokens sin expiración)")
+		return c, fmt.Errorf("jwt: missing 'exp' (tokens without expiration are not accepted)")
 	}
 	if now.Unix() >= c.Exp {
-		return c, fmt.Errorf("jwt: token expirado")
+		return c, fmt.Errorf("jwt: token expired")
 	}
 	if roleRank(c.Role) == 0 {
-		return c, fmt.Errorf("jwt: rol desconocido %q", c.Role)
+		return c, fmt.Errorf("jwt: unknown role %q", c.Role)
 	}
 	return c, nil
 }
@@ -152,13 +152,13 @@ func parseJWTRS256(tokenStr string, pubKey *rsa.PublicKey, now time.Time) (Claim
 	var c Claims
 	parts := strings.Split(tokenStr, ".")
 	if len(parts) != 3 {
-		return c, fmt.Errorf("jwt: formato inválido (se esperan 3 segmentos)")
+		return c, fmt.Errorf("jwt: invalid format (3 segments expected)")
 	}
 
 	// 1) Header algorithm (requires RS256; rejects 'none', HS256 and others).
 	hdrRaw, err := base64.RawURLEncoding.DecodeString(parts[0])
 	if err != nil {
-		return c, fmt.Errorf("jwt: header no decodificable")
+		return c, fmt.Errorf("jwt: header not decodable")
 	}
 	var hdr struct {
 		Alg string `json:"alg"`
@@ -166,10 +166,10 @@ func parseJWTRS256(tokenStr string, pubKey *rsa.PublicKey, now time.Time) (Claim
 		Typ string `json:"typ"`
 	}
 	if err := json.Unmarshal(hdrRaw, &hdr); err != nil {
-		return c, fmt.Errorf("jwt: header inválido")
+		return c, fmt.Errorf("jwt: invalid header")
 	}
 	if hdr.Alg != "RS256" {
-		return c, fmt.Errorf("jwt: alg %q no soportado (se exige RS256)", hdr.Alg)
+		return c, fmt.Errorf("jwt: alg %q not supported (RS256 required)", hdr.Alg)
 	}
 
 	// 2) Signature over "header.payload" with RSA-PKCS1v15-SHA256.
@@ -180,28 +180,28 @@ func parseJWTRS256(tokenStr string, pubKey *rsa.PublicKey, now time.Time) (Claim
 
 	sigBytes, err := base64.RawURLEncoding.DecodeString(parts[2])
 	if err != nil {
-		return c, fmt.Errorf("jwt: firma no decodificable")
+		return c, fmt.Errorf("jwt: signature not decodable")
 	}
 	if err := rsa.VerifyPKCS1v15(pubKey, crypto.SHA256, digest, sigBytes); err != nil {
-		return c, fmt.Errorf("jwt: firma inválida")
+		return c, fmt.Errorf("jwt: invalid signature")
 	}
 
 	// 3) Claims: expiration + known role.
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return c, fmt.Errorf("jwt: payload no decodificable")
+		return c, fmt.Errorf("jwt: payload not decodable")
 	}
 	if err := json.Unmarshal(payload, &c); err != nil {
-		return c, fmt.Errorf("jwt: claims inválidos")
+		return c, fmt.Errorf("jwt: invalid claims")
 	}
 	if c.Exp == 0 {
-		return c, fmt.Errorf("jwt: falta 'exp' (no se aceptan tokens sin expiración)")
+		return c, fmt.Errorf("jwt: missing 'exp' (tokens without expiration are not accepted)")
 	}
 	if now.Unix() >= c.Exp {
-		return c, fmt.Errorf("jwt: token expirado")
+		return c, fmt.Errorf("jwt: token expired")
 	}
 	if roleRank(c.Role) == 0 {
-		return c, fmt.Errorf("jwt: rol desconocido %q", c.Role)
+		return c, fmt.Errorf("jwt: unknown role %q", c.Role)
 	}
 	return c, nil
 }
@@ -250,7 +250,7 @@ func FetchJWKS(ctx context.Context, url string) (*rsa.PublicKey, error) {
 func FetchJWKSByKid(ctx context.Context, url, kid string) (*rsa.PublicKey, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, fmt.Errorf("jwks: creando request: %w", err)
+		return nil, fmt.Errorf("jwks: creating request: %w", err)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -258,12 +258,12 @@ func FetchJWKSByKid(ctx context.Context, url, kid string) (*rsa.PublicKey, error
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("jwks: status inesperado %d desde %s", resp.StatusCode, url)
+		return nil, fmt.Errorf("jwks: unexpected status %d from %s", resp.StatusCode, url)
 	}
 
 	var ks JWKSet
 	if err := json.NewDecoder(resp.Body).Decode(&ks); err != nil {
-		return nil, fmt.Errorf("jwks: decodificando JSON: %w", err)
+		return nil, fmt.Errorf("jwks: decoding JSON: %w", err)
 	}
 
 	for _, k := range ks.Keys {
@@ -279,23 +279,23 @@ func FetchJWKSByKid(ctx context.Context, url, kid string) (*rsa.PublicKey, error
 		}
 		nBytes, err := base64.RawURLEncoding.DecodeString(k.N)
 		if err != nil {
-			return nil, fmt.Errorf("jwks: decodificando n: %w", err)
+			return nil, fmt.Errorf("jwks: decoding n: %w", err)
 		}
 		eBytes, err := base64.RawURLEncoding.DecodeString(k.E)
 		if err != nil {
-			return nil, fmt.Errorf("jwks: decodificando e: %w", err)
+			return nil, fmt.Errorf("jwks: decoding e: %w", err)
 		}
 		n := new(big.Int).SetBytes(nBytes)
 		e := int(new(big.Int).SetBytes(eBytes).Int64())
 		pub := &rsa.PublicKey{N: n, E: e}
 		return pub, nil
 	}
-	return nil, fmt.Errorf("jwks: no se encontró key RSA%s en %s", kidSuffix(kid), url)
+	return nil, fmt.Errorf("jwks: no RSA key found%s in %s", kidSuffix(kid), url)
 }
 
 func kidSuffix(kid string) string {
 	if kid != "" {
-		return " con kid=" + kid
+		return " with kid=" + kid
 	}
 	return ""
 }

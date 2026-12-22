@@ -179,7 +179,7 @@ func (nd *Node) Read(page int) ([]byte, error) {
 		return nil, err
 	}
 	if len(r.Data) != PageSize {
-		return nil, fmt.Errorf("bytedsm: página %d con tamaño %d (esperado %d)", page, len(r.Data), PageSize)
+		return nil, fmt.Errorf("bytedsm: page %d has size %d (expected %d)", page, len(r.Data), PageSize)
 	}
 	nd.cmu.Lock()
 	nd.cache[page] = r.Data

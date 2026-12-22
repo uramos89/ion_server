@@ -21,7 +21,7 @@ import (
 func TestRDMAClusterNoLostUpdates(t *testing.T) {
 	ip := os.Getenv("ION_RDMA_IP")
 	if ip == "" {
-		t.Skip("ION_RDMA_IP no definido; el test de clúster RDMA requiere un dispositivo RDMA")
+		t.Skip("ION_RDMA_IP not set; the RDMA cluster test requires an RDMA device")
 	}
 	const n, perNode = 3, 100
 	nodes, err := NewRDMACluster(ip, 18600, n)
@@ -50,6 +50,6 @@ func TestRDMAClusterNoLostUpdates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := int64(n * perNode); got != want {
-		t.Fatalf("RMW concurrente sobre RDMA perdió actualizaciones: got=%d want=%d", got, want)
+		t.Fatalf("concurrent RMW over RDMA lost updates: got=%d want=%d", got, want)
 	}
 }
