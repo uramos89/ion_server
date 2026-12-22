@@ -9,7 +9,7 @@
 \title{\textbf{Software-Defined Servers Without RDMA:}\\
 A Position and Design for Distributed Shared Memory over Commodity Ethernet\\
 in Reverse Virtualization}
-\author{ION Server authors}
+\author{Ulises Ramos Mar\'in}
 \date{December 2026}
 
 \begin{document}
@@ -166,6 +166,9 @@ If (1) and (3) are not met on a realistic target workload, the alternatives are 
 
 \section{Conclusion}
 We have argued that, for a bounded class of workloads, the architecture of a software DSM---not the speed of the wire---decides whether reverse virtualization is viable, and that this can be tested with a small set of falsifiable criteria on commodity Ethernet. The prototype supports the protocol-correctness part of the argument; the performance part remains open, and we have stated exactly what would refute it.
+
+\section*{Note on authorship and tools}
+This paper was written by the author with the assistance of an AI model (Claude, Anthropic) for drafting, translation and arithmetic checks. The author is responsible for its content.
 
 \begin{thebibliography}{9}
 \bibitem{giantvm20} J.~Zhang, Z.~Ding, Y.~Chen, X.~Jia, B.~Yu, Z.~Qi, H.~Guan. GiantVM. In \emph{Proc. 16th ACM SIGPLAN/SIGOPS Int. Conf. on Virtual Execution Environments (VEE)}, 2020. doi:10.1145/3381052.3381324.
