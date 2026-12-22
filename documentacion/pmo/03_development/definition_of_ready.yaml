@@ -1,0 +1,14 @@
+# definition_of_ready.yaml — una historia pasa a READY solo si TODO es true
+criteria:
+  - has_valid_user_story_format: true       # Como... quiero... para...
+  - has_gherkin_acceptance_criteria: true   # Dado/Cuando/Entonces
+  - has_fibonacci_story_points: true        # 1,2,3,5,8,13,21
+  - is_estimated_by_team: true
+  - has_no_external_blocking_dependencies: true
+  - is_prioritized_moscow: true             # MUST|SHOULD|COULD|WONT
+  # --- Extensiones SDD + ISO (constitution.md) ---
+  - has_approved_spec_md: true              # P7: spec.md ACCEPTED por un humano (el 'que/porque')
+  - has_measurable_success_criteria: true   # ISO 25010: al menos 3, agnosticos a tecnologia
+  - has_iso_controls_identified: true       # ISO 9001/27001/42001 segun aplique
+  - work_attribution_assigned: true         # HUMAN | AI | AI_ASSIST
+  - if_ai_task_then_prompt_ready: true      # tarea para IA = cero ambiguedad

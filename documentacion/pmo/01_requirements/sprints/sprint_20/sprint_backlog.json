@@ -1,0 +1,22 @@
+{
+  "sprint": 20,
+  "goal": "US-071: ML de ubicacion adaptativa de pagina con fallback heuristico",
+  "start": "2026-07-02",
+  "end": "2026-07-02",
+  "items": [
+    {
+      "id": "S20-001",
+      "us": "US-071",
+      "title": "Placer interface + MLScheduler EWMA en paquete locality",
+      "sp": 13,
+      "priority": "COULD",
+      "status": "DONE",
+      "files": [
+        "codigo/dataplane/dsm/locality/mlplacement.go",
+        "codigo/dataplane/dsm/locality/mlplacement_test.go",
+        "codigo/dataplane/dsm/dsm.go"
+      ],
+      "notes": "Interfaz Placer implementada por Scheduler y MLScheduler. EWMA lazy: w_t = alpha + pow(1-alpha, t-lastStep)*w. Fallback cuando hits<minHits o conf<minConf. Wire via NewML(0.2, 0.25, 16, New(16, 0.6)). 10/10 tests PASS. Suite completo PASS sin regresiones."
+    }
+  ]
+}

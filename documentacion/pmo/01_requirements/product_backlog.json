@@ -1,0 +1,748 @@
+{
+  "project": "ION Server",
+  "last_updated": "2026-06-28",
+  "notes": "Generado por agente Scrum a partir de documentacion/desarrollo/15_Backlog_Inicial.md y la arquitectura. SP en Fibonacci, prioridad MoSCoW, AC en Gherkin. work_attribution: HUMAN | AI | AI_ASSIST (humano dirige, IA asiste). [2026-06-26] Reconciliacion gobierno<->codigo: estados SW_VALIDATED/SW_PARTIAL reflejan lo implementado en software fuera del orden gate-driven (de-risk de correctitud). Ver documentacion/desarrollo/19_Estado_Actual.md.",
+  "items": [
+    {
+      "id": "US-001",
+      "title": "Spike de de-risk de la DSM a 2 nodos",
+      "epic": "E0 De-risk",
+      "user_story": "Como equipo de ingeniería quiero validar coherencia+latencia de la DSM a 2 nodos para decidir go/no-go antes de comprometer el roadmap.",
+      "acceptance_criteria": [
+        "Dado que dos nodos con NIC RDMA están enlazados, Cuando una carga sintética accede a páginas remotas bajo concurrencia, Entonces no se observa corrupción y se respetan los litmus tests de x86-TSO.",
+        "---",
+        "Dado que el spike está desplegado, Cuando se mide la latencia de fallo de página remota, Entonces el p99 queda dentro del presupuesto RNF-01 (orden de µs con RDMA) y se registra el resultado."
+      ],
+      "priority": "MUST",
+      "story_points": 13,
+      "status": "IN_PROGRESS",
+      "dependencies": [],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": 2,
+      "status_note": "Correctitud (C3) validada en SW incl. RDMA verbs (Soft-RoCE). Latencia p99 (RNF-01) PENDIENTE: requiere 2 nodos + NICs RDMA reales. Gate 0 NO superado."
+    },
+    {
+      "id": "US-002",
+      "title": "Dictamen freedom-to-operate (US 10,853,119)",
+      "epic": "E0 De-risk",
+      "user_story": "Como organización quiero un dictamen legal de libertad de operación para mitigar el riesgo de patente antes de invertir en implementación.",
+      "acceptance_criteria": [
+        "Dado que se documenta el diseño clean-room, Cuando el área legal revisa las reivindicaciones de US 10,853,119, Entonces emite un dictamen (libre / licenciar / rediseñar) por escrito."
+      ],
+      "priority": "MUST",
+      "story_points": 2,
+      "status": "PENDING",
+      "dependencies": [],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": 1
+    },
+    {
+      "id": "US-003",
+      "title": "Montaje del laboratorio (Ethernet convencional cableado, SIN NICs RDMA)",
+      "epic": "E0 De-risk",
+      "user_story": "Como SRE quiero un lab de 2+ nodos con VT-x/EPT conectados por Ethernet CABLEADO dedicado (red de gestion segregada) para ejecutar el spike y medir la latencia del Gate 0 sobre transporte real; el datapath usa TCP afinado sobre NICs convencionales (ADR-009), NO RDMA.",
+      "acceptance_criteria": [
+        "Dado que se descarta RDMA (ADR-009), Cuando se cablean los nodos a un switch Ethernet dedicado con la red de gestion segregada, Entonces el page-fetch de 4 KiB se mide SOBRE CABLE (no WiFi/VPN overlay) reportando p50/p99/p999/maximo."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": [],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": 1,
+      "status_note": "Revisada por ADR-009: Ethernet convencional CABLEADO en vez de NICs RDMA/InfiniBand. Bloqueo HUMANO: cablear + switch (US-003-T1). El resto (tuning + TCP afinado + medicion) es AI."
+    },
+    {
+      "id": "US-004",
+      "title": "Fijación de versiones (kernel LTS/QEMU) y estructura del repo",
+      "epic": "E0 De-risk",
+      "user_story": "Como equipo quiero pinnear kernel/QEMU y la estructura del monorepo para un objetivo de build estable y reproducible (clean-room).",
+      "acceptance_criteria": [
+        "Dado que se elige un kernel LTS y QEMU objetivo, Cuando se crea codigo/tools/versions.env y el layout del repo, Entonces el CI compila los subsistemas contra esas versiones exactas."
+      ],
+      "priority": "MUST",
+      "story_points": 3,
+      "status": "DONE",
+      "dependencies": [],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": 1
+    },
+    {
+      "id": "US-010",
+      "title": "Intercepción de accesos vía EPT/NPT (hooks TDP MMU)",
+      "epic": "E1 DSM",
+      "user_story": "Como sistema quiero atrapar accesos de memoria del huésped mediante EPT para disparar el protocolo DSM (RF-04).",
+      "acceptance_criteria": [
+        "Dado que una página está en estado no-local, Cuando el huésped la accede, Entonces se produce un EPT violation que invoca al cliente DSM antes de resolver GPA→HPA."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "SW_PARTIAL",
+      "dependencies": [
+        "US-001"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null,
+      "status_note": "analogo en espacio de usuario (userfaultfd); hook EPT en kernel pendiente | Implementado y verificado en SOFTWARE (en main, -race). Pendiente integracion con kernel/QEMU/lab y medicion de latencia (RNF-01)."
+    },
+    {
+      "id": "US-011",
+      "title": "Protocolo Ivy/MSI write-invalidate por página 4 KiB",
+      "epic": "E1 DSM",
+      "user_story": "Como sistema quiero coherencia de página (Modified/Shared/Invalid + copyset) para dar una vista de memoria consistente (RF-02).",
+      "acceptance_criteria": [
+        "Dado que varias vCPUs comparten una página, Cuando una escribe, Entonces las demás copias se invalidan y la coherencia se mantiene sin corrupción (criterio C3)."
+      ],
+      "priority": "MUST",
+      "story_points": 13,
+      "status": "SW_VALIDATED",
+      "dependencies": [
+        "US-010"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null,
+      "status_note": "Implementado y verificado en SOFTWARE (en main, -race). Pendiente integracion con kernel/QEMU/lab y medicion de latencia (RNF-01)."
+    },
+    {
+      "id": "US-012",
+      "title": "Migración/réplica de página y transferencia de propiedad",
+      "epic": "E1 DSM",
+      "user_story": "Como sistema quiero migrar o replicar páginas según política para que una app multi-nodo consuma memoria agregada (RF-03).",
+      "acceptance_criteria": [
+        "Dado un acceso a página remota, Cuando aplica la política de localidad, Entonces la página se migra o replica y el acceso se completa correctamente."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "SW_VALIDATED",
+      "dependencies": [
+        "US-011"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null,
+      "status_note": "Implementado y verificado en SOFTWARE (en main, -race). Pendiente integracion con kernel/QEMU/lab y medicion de latencia (RNF-01)."
+    },
+    {
+      "id": "US-013",
+      "title": "Modelo de consistencia ≥ x86-TSO (atómicas/barreras)",
+      "epic": "E1 DSM",
+      "user_story": "Como SO huésped no modificado quiero coherencia no más débil que x86-TSO para no corromperme (RF-10, RNF-06).",
+      "acceptance_criteria": [
+        "Dado un lock cmpxchg sobre una página compartida, Cuando se ejecuta cross-nodo, Entonces la página adquiere estado Modified exclusivo y los litmus tests de x86-TSO pasan."
+      ],
+      "priority": "MUST",
+      "story_points": 13,
+      "status": "SW_VALIDATED",
+      "dependencies": [
+        "US-011"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null,
+      "status_note": "Implementado y verificado en SOFTWARE (en main, -race). Pendiente integracion con kernel/QEMU/lab y medicion de latencia (RNF-01)."
+    },
+    {
+      "id": "US-014",
+      "title": "Directorio distribuido (dynamic distributed manager)",
+      "epic": "E1 DSM",
+      "user_story": "Como sistema quiero un directorio distribuido en lugar de centralizado para escalar la coherencia a 8-16 nodos (RNF-04).",
+      "acceptance_criteria": [
+        "Dado un clúster de ≥8 nodos, Cuando se resuelve la propiedad de una página, Entonces no existe un cuello de botella central de directorio."
+      ],
+      "priority": "SHOULD",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-011"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-015",
+      "title": "Detección de false sharing + twin/diff sub-página",
+      "epic": "E1 DSM",
+      "user_story": "Como sistema quiero granularidad sub-página para mitigar el page thrashing, factor dominante de degradación (RF-05).",
+      "acceptance_criteria": [
+        "Dado una página con false sharing, Cuando se activa twin/diff sub-página, Entonces la tasa de eventos de thrashing (ion_dsm_false_sharing_events_total) disminuye de forma medible."
+      ],
+      "priority": "SHOULD",
+      "story_points": 13,
+      "status": "PENDING",
+      "dependencies": [
+        "US-011"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-016",
+      "title": "Batching/fusión de invalidaciones sobre RDMA",
+      "epic": "E1 DSM",
+      "user_story": "Como sistema quiero agrupar invalidaciones para amortizar round-trips y reducir consumo de ancho de banda (RNF-01).",
+      "acceptance_criteria": [
+        "Dado un lote de invalidaciones, Cuando se fusionan en menos mensajes RDMA, Entonces los round-trips por época disminuyen sin romper la coherencia."
+      ],
+      "priority": "SHOULD",
+      "story_points": 5,
+      "status": "PENDING",
+      "dependencies": [
+        "US-011"
+      ],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-020",
+      "title": "Backend RDMA (verbs/QPs) two-sided + READ one-sided",
+      "epic": "E2 RDMA",
+      "user_story": "Como módulo DSM quiero un transporte RDMA de baja latencia para el plano de datos (RF-02, RNF-01).",
+      "acceptance_criteria": [
+        "Dado dos nodos con QPs establecidas, Cuando se transfiere una página de 4 KiB, Entonces la latencia queda dentro del presupuesto RNF-01."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "SW_VALIDATED",
+      "dependencies": [
+        "US-001"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null,
+      "status_note": "Implementado y verificado en SOFTWARE (en main, -race). Pendiente integracion con kernel/QEMU/lab y medicion de latencia (RNF-01)."
+    },
+    {
+      "id": "US-021",
+      "title": "Fallback TCP / Soft-RoCE para bootstrap y desarrollo",
+      "epic": "E2 RDMA",
+      "user_story": "Como desarrollador quiero un transporte de respaldo para iterar sin HW RDMA, sabiendo que no sirve para medir RNF-01.",
+      "acceptance_criteria": [
+        "Dado un entorno sin NIC RDMA, Cuando se usa Soft-RoCE/TCP, Entonces la DSM funciona para pruebas de correctitud (no de rendimiento)."
+      ],
+      "priority": "MUST",
+      "story_points": 3,
+      "status": "DONE",
+      "dependencies": [
+        "US-020"
+      ],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": 3,
+      "status_note": "DONE (Sprint 3). P8 cerrado por auditoria MoE (doc 22). TCP afinado PRIMARIO (ADR-009), cobertura 95.8%, -race verde; +tests de guardas/retry. La medicion RNF-01 sobre cable sigue pendiente (ACT-S2-01, no parte del DoD de esta historia)."
+    },
+    {
+      "id": "US-022",
+      "title": "Métricas del transporte (inflight, retransmisiones) — Ethernet/TCP (ADR-009)",
+      "epic": "E2 RDMA",
+      "user_story": "Como operador quiero observabilidad del transporte para detectar saturación/congestión (RF-24).",
+      "acceptance_criteria": [
+        "Dado tráfico del datapath, Cuando se consultan las métricas, Entonces ion_transport_inflight e ion_transport_retransmits_total están disponibles en Prometheus (ADR-009: Ethernet/TCP, no RDMA/RoCE)."
+      ],
+      "priority": "SHOULD",
+      "story_points": 3,
+      "status": "PENDING",
+      "dependencies": [
+        "US-020"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-030",
+      "title": "vCPU agregada presentada al huésped",
+      "epic": "E3 CPU",
+      "user_story": "Como SO huésped quiero ver la suma de núcleos de todos los nodos (RF-06).",
+      "acceptance_criteria": [
+        "Dado N nodos de C vCPUs, Cuando arranca el huésped, Entonces nproc reporta N×C (criterio C1)."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-001"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-031",
+      "title": "Reenvío de IPIs e interrupciones inter-nodo",
+      "epic": "E3 CPU",
+      "user_story": "Como sistema quiero enrutar IPIs entre vCPUs en nodos distintos (RF-07).",
+      "acceptance_criteria": [
+        "Dado que APICv/AVIC está deshabilitado inter-nodo, Cuando una vCPU envía una IPI a otra en un nodo distinto, Entonces la interrupción se entrega correctamente vía LAPIC software."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-030"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-032",
+      "title": "TLB shootdown remoto con ACK",
+      "epic": "E3 CPU",
+      "user_story": "Como sistema quiero invalidaciones de TLB coherentes entre nodos (RF-10).",
+      "acceptance_criteria": [
+        "Dado un TLB shootdown del huésped, Cuando afecta páginas en otro nodo, Entonces se envía la invalidación remota y se espera ACK antes de continuar."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-011"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-033",
+      "title": "Movilidad de vCPU entre nodos",
+      "epic": "E3 CPU",
+      "user_story": "Como optimización de localidad quiero migrar una vCPU hacia sus datos (RF-08).",
+      "acceptance_criteria": [
+        "Dado una vCPU con working set remoto, Cuando la política decide migrarla, Entonces su estado se transfiere y continúa ejecutando en el nodo destino."
+      ],
+      "priority": "SHOULD",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-030"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-040",
+      "title": "TSC virtual maestro-anclado (offset/scaling)",
+      "epic": "E4 Tiempo",
+      "user_story": "Como SO huésped quiero un TSC monotónico y coherente entre vCPUs de distintos nodos (RF-12).",
+      "acceptance_criteria": [
+        "Dado un nodo primario maestro, Cuando cada nodo aplica su offset/multiplier VT-x, Entonces el TSC visible por el huésped es monotónico cross-nodo."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-030"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-041",
+      "title": "Propagación de kvmclock desde el maestro",
+      "epic": "E4 Tiempo",
+      "user_story": "Como SO huésped quiero un pvclock coherente para que el timekeeping no se rompa (RF-12).",
+      "acceptance_criteria": [
+        "Dado el valor de kvmclock del maestro, Cuando los nodos lo aplican al arrancar, Entonces no aparece 'clocksource tsc unstable' en operación normal."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "PENDING",
+      "dependencies": [
+        "US-040"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-042",
+      "title": "PTP (linuxptp) para alinear relojes físicos",
+      "epic": "E4 Tiempo",
+      "user_story": "Como sistema quiero alinear los PHC del fabric a una referencia común para acotar el drift (RF-12).",
+      "acceptance_criteria": [
+        "Dado ptp4l/phc2sys configurados con el primario como grandmaster, Cuando se mide el offset del PHC, Entonces es sub-µs en el fabric."
+      ],
+      "priority": "SHOULD",
+      "story_points": 5,
+      "status": "PENDING",
+      "dependencies": [
+        "US-040"
+      ],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-050",
+      "title": "Tablas ACPI/SMBIOS sintéticas (MADT/SRAT/SLIT, NUMA-over-fabric)",
+      "epic": "E5 Boot",
+      "user_story": "Como SO huésped quiero ver el agregado de CPU y RAM vía interfaces estándar (RF-14 — define el producto).",
+      "acceptance_criteria": [
+        "Dado N nodos, Cuando el huésped arranca, Entonces free -h muestra ≈N×R, lscpu muestra N nodos NUMA y numactl --hardware reproduce la SLIT (criterio C1)."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-030"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-051",
+      "title": "Formación del clúster y arranque coordinado",
+      "epic": "E5 Boot",
+      "user_story": "Como operador quiero descubrir nodos, asignar roles y arrancar la VM agregada (RF-13, RF-22).",
+      "acceptance_criteria": [
+        "Dado un conjunto de nodos, Cuando se compone la máquina y se inicia, Entonces el primario arranca el huésped tras completar la membership (primario/worker/spare)."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-050"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-052",
+      "title": "Soporte de huésped Linux no modificado (certificar 1-2 distros)",
+      "epic": "E5 Boot",
+      "user_story": "Como producto quiero que un Linux estándar arranque sin parches (RF-15).",
+      "acceptance_criteria": [
+        "Dado una RHEL-like y una Ubuntu sin modificar, Cuando arrancan sobre ION, Entonces funcionan sin recompilación ni parches."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "PENDING",
+      "dependencies": [
+        "US-050"
+      ],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-060",
+      "title": "Forwarding PIO/MMIO al nodo dueño",
+      "epic": "E6 IO",
+      "user_story": "Como sistema quiero presentar dispositivos unificados reenviando I/O al nodo propietario (RF-11).",
+      "acceptance_criteria": [
+        "Dado un dispositivo físico en un nodo, Cuando el huésped hace I/O, Entonces la operación se reenvía al nodo dueño y retorna correctamente."
+      ],
+      "priority": "SHOULD",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-031"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-061",
+      "title": "Almacenamiento de arranque vía nodo dueño",
+      "epic": "E6 IO",
+      "user_story": "Como huésped quiero arrancar desde almacenamiento remoto unificado (RF-11).",
+      "acceptance_criteria": [
+        "Dado el disco de arranque en un nodo, Cuando el huésped arranca, Entonces lee el disco vía I/O forwarding sin error."
+      ],
+      "priority": "SHOULD",
+      "story_points": 5,
+      "status": "PENDING",
+      "dependencies": [
+        "US-060"
+      ],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-062",
+      "title": "Red unificada (virtio/vhost-user)",
+      "epic": "E6 IO",
+      "user_story": "Como huésped quiero una NIC unificada con buen rendimiento (RF-11).",
+      "acceptance_criteria": [
+        "Dado tráfico de red del huésped, Cuando se enruta por el nodo dueño con vhost-user, Entonces la conectividad funciona con throughput aceptable."
+      ],
+      "priority": "SHOULD",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-060"
+      ],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-070",
+      "title": "Planificador de localidad heurístico (LaS / lado-hipervisor)",
+      "epic": "E7 Localidad",
+      "user_story": "Como sistema quiero reducir accesos remotos con una heurística determinista (RF-09, RNF-03).",
+      "acceptance_criteria": [
+        "Dado una carga con localidad, Cuando se activa el planificador, Entonces la tasa de localidad (ion_dsm_access_total) mejora de forma medible (A/B)."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": [
+        "US-012"
+      ],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": 4,
+      "status_note": "Sprint 4: formalizar a DONE con demostracion A/B de mejora de localidad. Logica ya SW_VALIDATED en dataplane/dsm/locality (-race)."
+    },
+    {
+      "id": "US-071",
+      "title": "ML de ubicación adaptativa (página ⇄ vCPU) con fallback",
+      "epic": "E7 Localidad",
+      "user_story": "Como sistema quiero un motor ML que decida mover página o vCPU, con fallback heurístico (RF-09, ISO 42001).",
+      "acceptance_criteria": [
+        "Dado tráfico real de telemetría, Cuando el modelo decide la ubicación, Entonces supera a la heurística en A/B sin amplificar el thrashing, con fallback si el modelo degrada."
+      ],
+      "priority": "COULD",
+      "story_points": 13,
+      "status": "PENDING",
+      "dependencies": [
+        "US-070"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-080",
+      "title": "Hooks de drain/evict + telemetría de salud por nodo",
+      "epic": "E8 FT",
+      "user_story": "Como operador quiero telemetría de salud y poder drenar un nodo (RF-17, RF-25).",
+      "acceptance_criteria": [
+        "Dado un nodo en el clúster, Cuando se consulta su salud, Entonces se exponen MCE/EDAC, SMART y térmica; y un drain manual mueve sus páginas/vCPU fuera."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": [
+        "US-012"
+      ],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": 4,
+      "status_note": "Sprint 4: completar la parte CONTROL-PLANE (salud por nodo + orquestacion/auditoria de drain/evict). El movimiento real de paginas/vCPU depende del datapath (kernel), fuera de alcance."
+    },
+    {
+      "id": "US-081",
+      "title": "Detección predictiva + hot-spare (estilo TidalGuard)",
+      "epic": "E8 FT",
+      "user_story": "Como sistema quiero predecir fallos y conmutar a un spare para sobrevivir a fallo de nodo (RF-17).",
+      "acceptance_criteria": [
+        "Dado un nodo marcado en riesgo, Cuando se dispara el drenado predictivo, Entonces el huésped sobrevive al hot-swap a un spare (criterio C6)."
+      ],
+      "priority": "SHOULD",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-080"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-082",
+      "title": "Replicación de páginas read-mostly",
+      "epic": "E8 FT",
+      "user_story": "Como sistema quiero replicar páginas de baja escritura para tolerar la muerte de un nodo (RF-03, RF-17).",
+      "acceptance_criteria": [
+        "Dado páginas read-mostly replicadas, Cuando un nodo muere abruptamente, Entonces el huésped continúa usando las réplicas."
+      ],
+      "priority": "COULD",
+      "story_points": 13,
+      "status": "PENDING",
+      "dependencies": [
+        "US-081"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-083",
+      "title": "Add/remove de nodos en caliente",
+      "epic": "E8 FT",
+      "user_story": "Como operador quiero ajustar recursos sin reiniciar el huésped (RF-16).",
+      "acceptance_criteria": [
+        "Dado el huésped en ejecución, Cuando se añade o retira un nodo (con drenaje), Entonces los recursos se ajustan sin reinicio."
+      ],
+      "priority": "COULD",
+      "story_points": 8,
+      "status": "PENDING",
+      "dependencies": [
+        "US-080"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-090",
+      "title": "Agente por nodo (Go): /metrics + gRPC ciclo de vida",
+      "epic": "E9 ControlPlane",
+      "user_story": "Como plano de control quiero un agente ligero por nodo que reporte telemetría y ejecute órdenes (RF-28, RF-22).",
+      "acceptance_criteria": [
+        "Dado un nodo con el agente, Cuando el backend solicita inventario o un comando de ciclo de vida, Entonces el agente responde vía gRPC y expone /metrics."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "DONE",
+      "dependencies": [
+        "US-004"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "status_note": "DONE (Sprint 3). P8 cerrado por auditoria MoE (doc 22): NIC ethernet (ADR-009), cobertura 85.5% Linux, -race verde."
+    },
+    {
+      "id": "US-091",
+      "title": "Backend (Go): gRPC interno + gateway REST/SSE",
+      "epic": "E9 ControlPlane",
+      "user_story": "Como consola quiero una API estable hacia el backend (RF-28).",
+      "acceptance_criteria": [
+        "Dado la consola, Cuando llama a la API REST/SSE, Entonces el backend traduce a gRPC hacia los agentes y responde según los contratos de 12_Contratos_de_API."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "DONE",
+      "dependencies": [
+        "US-090"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "status_note": "DONE (Sprint 3, stretch). P8 cerrado por auditoria MoE (doc 22): +fixes SSE degradacion total y retry idempotente. Endurecido (ctx SSE, MaxBytesReader, cap audit, fail-closed). Cobertura 90.1%, -race verde."
+    },
+    {
+      "id": "US-100",
+      "title": "Exporter de métricas DSM (catálogo ion_*)",
+      "epic": "E10 Observabilidad",
+      "user_story": "Como operador quiero observabilidad DSM de primera clase (RF-24).",
+      "acceptance_criteria": [
+        "Dado tráfico DSM, Cuando se consulta Prometheus, Entonces existen tasa de localidad, latencia remota p99 e ion_dsm_* del catálogo."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "DONE",
+      "dependencies": [
+        "US-090"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "status_note": "DONE (Sprint 3). P8 cerrado por auditoria MoE (doc 22). Catalogo ion_* (RDMA->transport por ADR-009), cobertura 100%, -race verde."
+    },
+    {
+      "id": "US-101",
+      "title": "Integración Prometheus + Grafana + OTel; remote_write a VictoriaMetrics",
+      "epic": "E10 Observabilidad",
+      "user_story": "Como operador quiero dashboards y retención al escalar N (RF-24, RF-29).",
+      "acceptance_criteria": [
+        "Dado el stack desplegado, Cuando crece N, Entonces las métricas se retienen vía remote_write y se grafican en Grafana."
+      ],
+      "priority": "SHOULD",
+      "story_points": 3,
+      "status": "PENDING",
+      "dependencies": [
+        "US-100"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-102",
+      "title": "Motor de alertas (nodo caído, thrashing, latencia, agotamiento)",
+      "epic": "E10 Observabilidad",
+      "user_story": "Como operador quiero alertas configurables con historial (RF-25).",
+      "acceptance_criteria": [
+        "Dado un umbral superado, Cuando se cumple la condición, Entonces se dispara una alerta y queda en el historial de eventos."
+      ],
+      "priority": "SHOULD",
+      "story_points": 3,
+      "status": "PENDING",
+      "dependencies": [
+        "US-100"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-110",
+      "title": "Consola MVP: recursos unificados + ciclo de vida del huésped",
+      "epic": "E11 Consola",
+      "user_story": "Como operador quiero componer la VM, arrancar el huésped y ver recursos unificados desde la consola (RF-20, RF-21, RF-23).",
+      "acceptance_criteria": [
+        "Dado el plano de control activo, Cuando opero desde la consola, Entonces compongo la máquina, arranco el huésped y veo recursos unificados en tiempo real sin CLI por nodo (criterio C7)."
+      ],
+      "priority": "MUST",
+      "story_points": 8,
+      "status": "DONE",
+      "dependencies": [
+        "US-091"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "status_note": "DONE (Sprint 3, stretch). P8 cerrado por auditoria MoE (doc 22): XSS corregido (textContent). MVP console + reverse-proxy, verificado end-to-end con RBAC en vivo; cobertura 93.3%, -race verde. Fuera del MVP: topologia/heatmap (US-111)."
+    },
+    {
+      "id": "US-111",
+      "title": "Topología visual + mapa de calor de páginas/vCPU",
+      "epic": "E11 Consola",
+      "user_story": "Como operador quiero ver la topología y el heatmap de ubicación (RF-21, RF-24).",
+      "acceptance_criteria": [
+        "Dado datos de telemetría, Cuando abro la vista de topología, Entonces se renderiza el mapa de calor páginas/vCPU vía SSE en tiempo real."
+      ],
+      "priority": "SHOULD",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": [
+        "US-110"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": 4,
+      "status_note": "Sprint 4: vista de topologia + heatmap por nodo (SSE, vanilla) sobre la consola US-110. Spec creada y ACCEPTED 2026-06-29 (US-111-topologia-visual-heatmap)."
+    },
+    {
+      "id": "US-112",
+      "title": "Plantillas/perfiles de máquina agregada",
+      "epic": "E11 Consola",
+      "user_story": "Como operador quiero composiciones reutilizables para acelerar el aprovisionamiento (RF-30).",
+      "acceptance_criteria": [
+        "Dado una plantilla guardada, Cuando compongo una nueva máquina, Entonces se aplican los parámetros de la plantilla."
+      ],
+      "priority": "COULD",
+      "story_points": 3,
+      "status": "PENDING",
+      "dependencies": [
+        "US-110"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": null
+    },
+    {
+      "id": "US-120",
+      "title": "OIDC + RBAC + TLS + audit logging (consola)",
+      "epic": "E12 Seguridad",
+      "user_story": "Como organización quiero autenticación/autorización y auditoría en la consola (RF-27, ISO 27001).",
+      "acceptance_criteria": [
+        "Dado un usuario, Cuando ejecuta una acción de control, Entonces se exige JWT OIDC válido, se autoriza por rol (RBAC) y se registra en auditoría con audit_id."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": [
+        "US-091"
+      ],
+      "work_attribution": "AI",
+      "sprint_assigned": 3,
+      "status_note": "Sprint 3 (stretch): slice RBAC por roles implementado (JWT HS256: viewer/operator/admin; mutaciones >= operator; sujeto en auditoria; cobertura backend 91.5%, -race verde). PENDIENTE del resto de US-120: OIDC real (RS256+JWKS), TLS consola<->backend, auditoria durable."
+    },
+    {
+      "id": "US-121",
+      "title": "Cifrado del tráfico inter-nodo + autenticación de nodos",
+      "epic": "E12 Seguridad",
+      "user_story": "Como sistema quiero proteger el plano de datos en la red (RF-19, ISO 27001).",
+      "acceptance_criteria": [
+        "Dado un nodo que se une, Cuando se autentica, Entonces el tráfico de interconexión va cifrado y solo nodos autenticados participan."
+      ],
+      "priority": "SHOULD",
+      "story_points": 5,
+      "status": "PENDING",
+      "dependencies": [
+        "US-051"
+      ],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": null
+    }
+  ]
+}

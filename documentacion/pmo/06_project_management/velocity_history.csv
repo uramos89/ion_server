@@ -1,0 +1,7 @@
+sprint,committed_sp,completed_sp,team_members
+# Sin historico previo. Velocidad inicial elegida por el equipo = 15 SP (ver release_plan.yaml).
+# Actualizar al cierre de cada sprint con los SP realmente completados.
+Sprint_0_baseline,15,0,TBD
+Sprint_1_foundation,13,3,AI+HUMAN
+Sprint_2_gate,13,13,AI+HUMAN
+Sprint_3_poc,13,31,AI

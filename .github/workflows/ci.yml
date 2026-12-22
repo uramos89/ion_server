@@ -1,0 +1,34 @@
+# CI de ION Server. Gobierno (SDD/ISO + reglas) + build/test del código Go construible.
+name: ci
+on:
+  push: { branches: [ main ] }
+  pull_request: { branches: [ main ] }
+jobs:
+  governance:
+    name: Gobierno (validación SDD/ISO + invariantes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Validar artefactos de gobierno (suite del contrato)
+        run: make validate
+      - name: "Invariante INV-3 (estático: dataplane no importa control-plane)"
+        run: make deps-check
+  go:
+    name: Código Go (build + test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.24' }
+      # Paquetes que compilan y pasan pruebas en este snapshot. Conocidos rotos (ver README):
+      # control-plane/backend, cmd/backend, cmd/ion-vm; dataplane/uffd requiere privilegios.
+      - name: Build y pruebas (DSM, agente, exportador)
+        run: |
+          cd codigo
+          PK="./dataplane/dsm/... ./dataplane/bytedsm/... ./dataplane/pageserver/... ./dataplane/io/... ./control-plane/agent/... ./control-plane/dsm-exporter/... ./control-plane/proto/... ./internal/..."
+          go vet $PK && go test -count=1 $PK
+      - name: Pruebas con detector de carreras (coherencia DSM)
+        run: cd codigo && go test -race -count=1 ./dataplane/dsm/...
+  # Jobs de datapath real (kmod/qemu, lab RDMA) se habilitan post Gate 0.

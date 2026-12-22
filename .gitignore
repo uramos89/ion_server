@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+# Build / artefactos locales
+*.o
+*.ko
+/tmp/
+# Compiled Go binaries at repo root / output dirs
+codigo/ion-fuse-node
+codigo/ion-page-server
+codigo/bin/

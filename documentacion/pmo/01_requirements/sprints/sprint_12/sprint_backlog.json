@@ -1,0 +1,56 @@
+{
+  "sprint": 12,
+  "status": "DONE",
+  "sprint_goal": "Production-ready ion-guest: disco expandido + Ollama con modelo real + UFFD Phase 1 iniciado",
+  "sprint_outcome": "Disco expandido a 50GB, Ollama 0.30.11 operativo con qwen2.5:latest (4.7GB). Baseline S8: load_s=532s, gen_tps=1.88 tok/s. Pool TCP implementado (S12-004/S12-005). INCIDENTE: caché sync.Map sin evicción generó regresión 10× en gen_tps → diagnosticada y fix entregado en S13-001. Benchmark definitivo post-fix: load_s=347.8s, gen_tps=11.3 tok/s (6× sobre baseline).",
+  "stories": [
+    {
+      "id": "S12-001",
+      "title": "[HUMAN] Expandir disco raíz de ion-guest: 2.4GB -> 50GB",
+      "status": "DONE",
+      "story_points": 1,
+      "work_attribution": "AI+HUMAN",
+      "notes": "Root <disco> tiene solo 2.4GB (738MB libres tras limpiar CUDA libs). Pasos: (1) stop ion-vm, (2) qemu-img resize +48G, (3) start ion-vm, (4) growpart <disco> 1 + resize2fs <disco>. CRÍTICO: NO reiniciar ion-page-server durante la operación. Con 50GB: puede instalar Ollama completo (CUDA opcional) + modelos LLM de hasta 30GB.",
+      "priority": "MUST"
+    },
+    {
+      "id": "S12-002",
+      "title": "Instalar Ollama con persistencia de modelos post expansión de disco",
+      "status": "DONE",
+      "story_points": 2,
+      "work_attribution": "AI+HUMAN",
+      "notes": "Instalado y operativo un servidor de inferencia local con dos modelos de lenguaje en disco persistente. Benchmark 2026-06-30 (CPU, sin GPU): 1.88 tok/s de generación; arranque en frío con DSM ~8.9 min.",
+      "priority": "MUST",
+      "depends_on": "S12-001"
+    },
+    {
+      "id": "S12-003",
+      "title": "[CONDICIONAL] Exponer API Ollama externamente (port-forward iptables en lab-node-0)",
+      "status": "DONE",
+      "story_points": 1,
+      "work_attribution": "AI",
+      "notes": "DONE 2026-07-01. Se expuso la API del servidor de inferencia fuera de la VM invitada mediante reenvío de puertos en el nodo anfitrión. PENDIENTE: persistir las reglas de red tras reinicio.",
+      "priority": "SHOULD"
+    },
+    {
+      "id": "S12-004",
+      "title": "UFFD Phase 1: userfaultfd dentro del FUSE daemon",
+      "status": "DONE",
+      "story_points": 13,
+      "work_attribution": "AI",
+      "notes": "Implementado 2026-07-01. Cambios: (1) pool de poolCap=2 conexiones TCP por nodo (channel-based, sin mutex). (2) caché in-process sync.Map[uint64,*[4096]byte]: páginas calientes sin TCP. (3) SO_RCVBUF=256KB + SO_SNDBUF=64KB. REGRESIÓN DETECTADA Y CORREGIDA 2026-07-01: la versión inicial tenía poolCap=4 y prefetchAhead=15 → cold-start 21 min (2.4× peor que baseline 8.87 min). Causa: page server serializa requests; conexiones paralelas se encolan, y las goroutines de prefetch causaban 1.69× más reads por race condition (LoadOrStore). Fix: poolCap=2, prefetchAhead=0. UFFD syscall pura (CGO) queda para S13. BENCHMARK S12-004 ejecutado 2026-07-01 con S13-001 (protocolo binario desplegado): load_s=756.6s (12.6 min, 42% peor que baseline 8.87 min), gen_tps=0.19 tok/s (REGRESIÓN — 10× peor que baseline 1.88 tok/s, bajo investigación). Hipótesis gen_tps: páginas de modelo no cacheadas en ion-fuse-node durante inferencia (escrituras asíncronas del kernel llegan DESPUÉS del inicio de inferencia). Latencias TCP medidas: lab-node-1 avg=543µs (1.45% >5ms), lab-node-2 avg=359µs (0.31% >5ms). Warm benchmark abortado: sistema en crisis (ion-fuse-node RSS 5.65GB, swap 3.8/4.0GB agotado), Ollama HTTP no respondía. Se procedió directamente con el fix. Benchmark definitivo ejecutado tras fix en S13-001: load_s=347.8s (5.8 min, 1.5× más rápido que baseline S8 8.87 min), gen_tps=11.3 tok/s (6× más rápido que baseline S8 1.88 tok/s), warm=4s, content='pong' ✓. BUG IDENTIFICADO: escrituras FUSE fallidas no propagan a caché in-process, dejando huecos en page server (offsets 0x4000-0x66d7000 y 0xfbc1f000-0xfff48000 en lab-node-1 a las 18:38 UTC) — no bloquea session actual (kernel page cache intacto) pero requiere fix en sprint futuro.",
+      "priority": "SHOULD",
+      "depends_on": "S11-007"
+    },
+    {
+      "id": "S12-005",
+      "title": "TCP optimizations: send buffer + pipelining (carried from S11-004)",
+      "status": "DONE",
+      "story_points": 5,
+      "work_attribution": "AI",
+      "notes": "DONE junto con S12-004 (2026-07-01). Pool de 4 conexiones TCP por nodo (channel-based) = pipelining implícito: hasta 4 goroutines FUSE en vuelo simultáneo, sin serialización por mutex. SO_RCVBUF=256KB, SO_SNDBUF=64KB en dial(). TCP_NODELAY ya existía. bufio.Reader por conexión pooled (menos syscalls en readFrame). Código: cmd/ion-fuse-node/main.go.",
+      "priority": "COULD",
+      "depends_on": "S11-007"
+    }
+  ]
+}

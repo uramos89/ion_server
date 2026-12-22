@@ -1,0 +1,121 @@
+{
+  "sprint": 2,
+  "type": "gate",
+  "start_date": "2026-07-06",
+  "end_date": "2026-07-10",
+  "sprint_goal": "GATE 0 (go/no-go): validar coherencia (x86-TSO) y viabilidad por slowdown amortizado de la DSM a 2 nodos sobre Ethernet CABLEADO (ADR-009, sin RDMA).",
+  "capacity_sp": 13,
+  "committed_sp": 13,
+  "depends_on": "Sprint 1 (lab + versiones + dictamen) completado",
+  "execution": {
+    "status": "IN_PROGRESS",
+    "started": "2026-06-28",
+    "started_on_medium": "WiFi/VPN overlay",
+    "po_decision": "El PO autoriza ARRANCAR el Sprint 2 sobre WiFi para ejecutar el alcance IMPLEMENTABLE y agnóstico al medio (US-001-T1 transporte afinado, T6 suite de coherencia, T7 instrumentación). Se asume Sprint 1 PARCIAL (US-003-T1 cable y US-002 dictamen siguen como bloqueos HUMANOS).",
+    "deferred_to_cable": "El número de viabilidad RNF-01 (page-fetch p50<=60us, slowdown<=5x, hit-rate>=99.2%) y la DECISIÓN go/no-go del Gate 0 NO se pueden producir sobre WiFi (latencia ms/jitter). El gate puede ABRIRSE pero NO CERRARSE hasta medir sobre Ethernet cableado (US-003-T1). Sobre WiFi solo se captura un baseline ilustrativo y la correctitud.",
+    "progress_2026-06-28": {
+      "US-001-T1": "DONE-impl: transporte TCP afinado y agnóstico al medio implementado (pool persistente + framing binario + TCP_NODELAY + sync.Pool + retry-once). gofmt/build/vet limpios; go test -race VERDE en Linux real (lab-node-0, go 1.24.4).",
+      "US-001-T7": "DONE-impl: harness cmd/dsm-latency + tests del transporte (round-trip 4KiB, concurrencia, codec, Mem).",
+      "baseline_loopback_node104_4KiB": "p50=22.3us p90=31.8us p99=45.0us p99.9=99.4us min=18.8us max=237.9us avg=24.3us ~41k fetch/s. Es el SUELO DE SOFTWARE del transporte (sin red), bajo la referencia 60us antes de sumar RTT del medio. NO es el numero del Gate 0.",
+      "cross_node_wifi": "WiFi-LAN no disponible: ningun par de equipos comparte la red inalámbrica del laboratorio (node1 en 198.51.100.x solo via VPN overlay; el PC dev en 198.51.100.x llega a 104 solo por tunel WireGuard ~16ms RTT). Pendiente de poner un 2o equipo en la red inalámbrica del laboratorio o cablear (US-003-T1).",
+      "cross_host_tunnel_pc_a_lab_node_0": "PROBADO (funcional): 500 page-fetch 4KiB PC<->104 sobre tunel WireGuard ~16ms RTT: p50=18.1ms p99=38.0ms ~51 fetch/s. Descompone limpio: transporte ~22us (loopback) + medio ~18ms (tunel). Valida transporte maquina-a-maquina; NO es WiFi-LAN ni Gate 0.",
+      "cross_host_node1_a_node0": "PROBADO (los 2 nodos reales): 500 page-fetch 4KiB node1<->104 sobre VPN overlay directo (~5ms RTT): p50=3.44ms p99=7.68ms p99.9=9.01ms ~270 fetch/s. Mejor cross-host real hasta ahora. VPN overlay NO es valido para RNF-01 (overlay WireGuard entre redes distintas; el gate exige cable), pero 3.44ms ya esta en el rango de una WiFi-LAN real (~1-5ms) -> proxy util mientras llega el cable.",
+      "ref": "documentacion/desarrollo/20_Sprint2_Transporte_Baseline.md"
+    }
+  },
+  "gate": {
+    "name": "Gate 0 — De-risk de la DSM",
+    "decision": "go | no-go",
+    "note": "Criterios revisados por ADR-009 (datapath sobre Ethernet convencional, sin RDMA). Ver documentacion/arquitectura/04_Memoria_Remota_sin_RDMA.md y adr_009_transporte_sin_rdma.md.",
+    "criteria": [
+      "Correctitud: coherencia Ivy/MSI a 2 nodos (litmus x86-TSO, C3-subset) sobre el datapath real",
+      "Medicion sobre Ethernet CABLEADO (WiFi/VPN overlay prohibido para RNF-01)",
+      "Latencia de transporte: page-fetch 4 KiB con TCP afinado, referencia p50 <= 60 us; reportar p99/p999/maximo + politica ante perdida",
+      "Viabilidad compuesta (decide): slowdown medio <= 5x Y p99 acotado bajo contencion; hit-rate >= 99.2% (RNF-03 recalibrado, T_remoto~50us)",
+      "Coste CPU del datapath descontado de la CPU agregada ofertada",
+      "Honestidad de alcance: write-shared de grano fino queda fuera de alcance sin RDMA",
+      "Dictamen freedom-to-operate sin bloqueo (US-002)"
+    ]
+  },
+  "stories": [
+    {
+      "id": "US-001",
+      "title": "Spike de de-risk de la DSM a 2 nodos",
+      "epic": "E0 De-risk",
+      "user_story": "Como equipo de ingeniería quiero validar coherencia+latencia de la DSM a 2 nodos para decidir go/no-go antes de comprometer el roadmap.",
+      "acceptance_criteria": [
+        "Dado que dos nodos con Ethernet CABLEADO convencional están enlazados (ADR-009, sin RDMA), Cuando una carga sintética accede a páginas remotas bajo concurrencia, Entonces no se observa corrupción y se respetan los litmus tests de x86-TSO.",
+        "---",
+        "Dado que el spike está desplegado sobre cable, Cuando se mide la latencia de fallo de página remota con TCP afinado, Entonces se registra p50/p99/p999/máx (referencia p50 ≤ 60 µs) con la política ante pérdida.",
+        "---",
+        "Dado el modelo de viabilidad de RNF-01 recalibrado (ADR-009), Cuando se evalúa una carga con contención, Entonces el slowdown medio ≤ 5× y el hit-rate sostenido ≥ 99.2 % (si no, no-go)."
+      ],
+      "priority": "MUST",
+      "story_points": 13,
+      "status": "IN_PROGRESS",
+      "status_note": "Arrancada 2026-06-28 sobre WiFi (ver execution). T1/T7 en curso (AI, agnóstico al medio). T2/T5 (kernel, HUMAN) y el cierre del gate quedan pendientes del cable + dictamen.",
+      "dependencies": [],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": 2,
+      "technical_tasks": [
+        {
+          "id": "US-001-T1",
+          "desc": "Transporte TCP afinado (ADR-009): conexiones persistentes pooled + framing binario len-prefixed + TCP_NODELAY + sync.Pool + timeouts adaptativos al RTT; medir RTT y transferencia 4 KiB (RDMA fuera de alcance). AGNOSTICO AL MEDIO (FR-003a): mismo binario sin reconfiguracion sobre WiFi y cable; medir en AMBOS demostrando cable >= WiFi de forma transparente (el numero de viabilidad RNF-01 se toma sobre cable). Aceleradores de medio (AF_XDP/busy-poll) opcionales y auto-detectados, nunca requeridos. Tarea CANONICA de implementacion del transporte (el baseline de lab se mide en US-003-T3; no se cuenta SP dos veces).",
+          "work_attribution": "AI",
+          "traces": "FR-003",
+          "status": "IN_PROGRESS",
+          "precondition": "spec 001 FR-003 re-ACCEPTED por ADR-009 (cumplido 2026-06-28, ver spec.md §12). Sin esa realineacion, codificar este transporte violaria P4 (spec-first). Confirmacion tecnica del ing. kernel = 2o control P7/P8 antes de codigo de datapath de bajo nivel."
+        },
+        {
+          "id": "US-001-T2",
+          "desc": "Hook de EPT violation en el TDP MMU del kernel pinneado",
+          "work_attribution": "HUMAN",
+          "traces": "FR-001",
+          "status": "PENDING"
+        },
+        {
+          "id": "US-001-T3",
+          "desc": "Protocolo Ivy/MSI + directorio centralizado + mensajes",
+          "work_attribution": "HUMAN",
+          "traces": "FR-002",
+          "status": "PENDING"
+        },
+        {
+          "id": "US-001-T4",
+          "desc": "Integracion hook<->protocolo<->transporte (fetch/invalidate remoto)",
+          "work_attribution": "HUMAN",
+          "traces": "FR-001/002/003",
+          "status": "PENDING"
+        },
+        {
+          "id": "US-001-T5",
+          "desc": "Semantica RMW/x86-TSO: propiedad exclusiva en lock; barreras",
+          "work_attribution": "HUMAN",
+          "traces": "FR-004",
+          "status": "PENDING"
+        },
+        {
+          "id": "US-001-T6",
+          "desc": "Suite de coherencia: atomicas, productor-consumidor, litmus x86-TSO (GATE)",
+          "work_attribution": "AI_ASSIST",
+          "traces": "FR-006",
+          "status": "PENDING"
+        },
+        {
+          "id": "US-001-T7",
+          "desc": "Carga sintetica + instrumentacion de latencia: harness cmd/dsm-latency (modo -listen/-peer) que reporta p50/p90/p99/p999/min/max/avg + throughput del page-fetch; tests del transporte (round-trip binario, concurrencia, pool). Tasa local/remota via metricas DSM.",
+          "work_attribution": "AI",
+          "traces": "FR-005",
+          "status": "IN_PROGRESS"
+        },
+        {
+          "id": "US-001-T8",
+          "desc": "Informe go/no-go con evidencia vs RNF-01 y C3-subset + dictamen US-002",
+          "work_attribution": "HUMAN",
+          "traces": "FR-007",
+          "status": "PENDING"
+        }
+      ]
+    }
+  ]
+}

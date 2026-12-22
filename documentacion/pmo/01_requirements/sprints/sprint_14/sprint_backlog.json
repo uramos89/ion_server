@@ -1,0 +1,26 @@
+{
+  "sprint": 14,
+  "status": "DONE",
+  "sprint_goal": "Reducción de mensajes TCP DSM: batching de invalidaciones (US-016) + PTP para alineamiento de relojes físicos (US-042)",
+  "sprint_outcome": "S14-001 DONE: BatchWrite + Home.WriteBatch — 3× reducción mensajes (6 Invalidate → 2 BatchInvalidate por epoch). S14-002 SW_PARTIAL: ptp4l instalado y convergiendo en los 3 nodos (un gran maestro y dos esclavos), offset software ~100-600µs; sub-µs requiere S8-004 (cable Ethernet).",
+  "stories": [
+    {
+      "id": "S14-001",
+      "title": "US-016: Batching/fusión de invalidaciones sobre TCP (BatchWrite)",
+      "status": "DONE",
+      "story_points": 5,
+      "work_attribution": "AI",
+      "notes": "IMPLEMENTADO 2026-07-01. Cambios: (1) protocol/protocol.go: BatchInvalidate Kind + EncodePages/DecodePages (int32 LE). (2) dataplane/dsm/directory/directory.go: WriteOp struct + Home.WriteBatch(ops []WriteOp, inv func(sharer,pages)) — adquiere ownerLocks en orden ascendente (sin deadlock), actualiza valores, colecta sharer→páginas, llama inv() con locks sostenidos (coherencia garantizada). (3) dsm.go: WritePair struct + BatchWrite(pairs []WritePair) — agrupa por ancla; para anchor==self+owner usa WriteBatch con batchSendInval(); fallback Write() individual para casos remote-anchor o migrated. BatchedInvalidSend métrica en Metrics. Recibe BatchInvalidate en handle() (sharer side). Test TestBatchWriteCoherenceAndMessageReduction: 3 páginas × 2 sharers = 6 mensajes individual → 2 mensajes BatchInvalidate (uno por sharer). Reducción 3×. go test ./dataplane/dsm/... → todos PASS. go vet ./... limpio.",
+      "priority": "SHOULD"
+    },
+    {
+      "id": "S14-002",
+      "title": "US-042: PTP (linuxptp) para alinear relojes físicos",
+      "status": "SW_PARTIAL",
+      "story_points": 5,
+      "work_attribution": "AI_ASSIST",
+      "notes": "IMPLEMENTADO 2026-07-01. Sincronización PTP por software (linuxptp) en los 3 nodos de laboratorio: un nodo gran maestro y dos esclavos, red dedicada, timestamping solo por software (sin reloj de hardware en las interfaces usadas). Offset medido ~100–600 µs; el rango sub-µs requiere cable Ethernet y NIC con soporte de hardware.",
+      "priority": "SHOULD"
+    }
+  ]
+}

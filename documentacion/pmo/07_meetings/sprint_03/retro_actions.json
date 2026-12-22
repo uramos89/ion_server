@@ -1,0 +1,35 @@
+{
+  "sprint": 3,
+  "date": "2026-06-29",
+  "status": "DONE (cerrado)",
+  "summary": "Sprint 3 (PoC control-plane) cerrado. Comprometido 13 SP (US-090/100/021) y entregado eso + stretch (US-091, US-120 slice RBAC, US-110 consola) + lanzador run-poc.sh, todo a DONE con -race verde. Gate de code-review P8 cerrado por AUDITORIA MoE (6 expertos + verificacion adversarial, workflow wlg2x46ee) autorizada por el PO en sustitucion de la revision humana; 5 must-fix reales corregidos. Critical path del producto (kernel datapath) y numero de viabilidad (cable) siguen fuera del alcance AI.",
+  "completed": ["US-090", "US-100", "US-021", "US-091", "US-110", "US-120 (slice RBAC)"],
+  "what_went_well": [
+    "Throughput AI muy alto: control-plane completo + endurecido en un sprint.",
+    "Auditoria MoE sustituyo el cuello de botella humano (P8) y encontro un XSS real antes de cerrar.",
+    "Demo end-to-end en 2 nodos reales + lanzador de un comando."
+  ],
+  "what_to_improve": [
+    "Over-commitment: se entrego ~31 SP sobre 13 comprometidos (stretch acumulado sin re-planificar el compromiso).",
+    "Test-after (P3 test-first no respetado): los tests se anadieron tras el codigo / tras la auditoria.",
+    "Faltan plan.md/tasks.md formales para las historias del Sprint 3 (deuda SDD)."
+  ],
+  "process_deviations": [
+    "P8 (code-review humano) sustituido por auditoria MoE de IA, AUTORIZADO explicitamente por el PO. Honesto: NO es revision humana; las verdades de seguridad de fondo (TLS/OIDC) quedan como deuda de US-120.",
+    "Over-commitment del sprint (stretch ~18 SP sobre 13) sin re-comprometer formalmente.",
+    "Ausencia de plan.md/tasks.md por historia (P4 cubre el QUE via spec ACCEPTED; falta el COMO documentado)."
+  ],
+  "metrics": {
+    "committed_sp": 13,
+    "completed_sp": 31,
+    "predictability_committed": 1.0,
+    "note": "completed incluye 18 SP de stretch (US-091/US-120-slice/US-110). Velocidad atipica por trabajo AI; el limitante real es el critical path humano (kernel) + hardware (cable), no el throughput."
+  },
+  "p8_gate": "CERRADO por auditoria MoE 2026-06-28 (doc 22). US-090/100/021/091/110 DONE; US-120 slice DONE.",
+  "actions": [
+    {"id": "ACT-S3-01", "description": "Escribir plan.md/tasks.md retroactivos para las historias del Sprint 3 (regularizar el COMO bajo SDD)", "assigned_to": "AI", "status": "PENDING"},
+    {"id": "ACT-S3-02", "description": "Critical path del PRODUCTO es HUMANO: hooks EPT en kernel (US-010), vCPU agregada (US-030), boot (US-050/051). Planificar con ingenieria de kernel.", "assigned_to": "Ingeniero de kernel (HUMAN)", "status": "PENDING"},
+    {"id": "ACT-S3-03", "description": "Cerrar US-120 completo (OIDC RS256/JWKS + TLS) cuando haya IdP y certificados", "assigned_to": "PO + seguridad (HUMAN)", "status": "PENDING"},
+    {"id": "ACT-S2-01", "description": "(arrastrada) Medir RNF-01 sobre cable para cerrar el Gate 0 con numero real", "assigned_to": "SRE/arquitecto", "status": "PENDING"}
+  ]
+}

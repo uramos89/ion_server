@@ -1,0 +1,79 @@
+# release_plan.yaml — ION Server
+# Generado por agente Scrum. Recalcular cuando cambie el backlog o la velocidad.
+project: ION Server
+mode: gate-driven           # PoC primero: no se compromete implementacion de producto antes del Gate 0
+release_date_target: null   # sin fecha dura (gobierno por gates, ver constitution.md)
+sprint_length_days: 5       # sprints semanales (1 semana)
+average_team_velocity: 15   # SP por sprint (inicial; sin historico -> default elegido por el equipo)
+capacity_adjustment: 0.85   # factor por reuniones/revision human-in-the-loop (leer capacity_calendar.yaml)
+effective_velocity: 12.75   # 15 * 0.85
+
+# Totales del backlog (product_backlog.json)
+total_sp_must: 175
+total_sp_should: 87
+total_sp_could: 37
+total_sp_must_should: 262
+
+# Formula del contrato: CEILING(SP_MUST+SHOULD / velocidad_efectiva) + 1 buffer
+calculated_sprints_must_should: 22   # CEILING(262/12.75)=21 + 1 buffer = 22 (ORIENTATIVO; gate-driven no lo fija aun)
+
+# --- Compromiso en firme: solo hasta superar el Gate 0 ---
+committed:
+  - sprint: 1
+    type: foundation
+    sp_commitment: 13
+    goal: "Fundacion: laboratorio HW, versiones pinneadas + estructura de repo, y dictamen freedom-to-operate."
+    items: [US-004, US-003, US-002]
+  - sprint: 2
+    type: gate
+    sp_commitment: 13
+    goal: "GATE 0 (go/no-go): validar coherencia (x86-TSO) + latencia (RNF-01) de la DSM a 2 nodos."
+    items: [US-001]
+    gate:
+      name: "Gate 0 — De-risk de la DSM"
+      decision: "go | no-go"
+      note: "Criterios REVISADOS por ADR-009 (datapath sobre Ethernet convencional, sin RDMA). Detalle en documentacion/arquitectura/04_Memoria_Remota_sin_RDMA.md."
+      criteria:
+        - "Correctitud: coherencia Ivy/MSI correcta a 2 nodos bajo concurrencia cross-host (litmus x86-TSO, C3-subset) — medido sobre el datapath real (userfaultfd)"
+        - "Medicion OBLIGATORIA sobre Ethernet CABLEADO (WiFi/VPN overlay PROHIBIDO para RNF-01)"
+        - "Latencia de transporte: page-fetch 4 KiB con TCP afinado (pool+binario), referencia p50 <= 60 us; reportar p99/p999/maximo + politica ante perdida"
+        - "Viabilidad compuesta (decide): slowdown medio <= 5x Y percentil p99 acotado, sobre carga CON contencion; hit-rate sostenido >= 99.2% (RNF-03 recalibrado, T_remoto~50us)"
+        - "Coste CPU: descontar el core de busy-poll/AF_XDP de la CPU agregada ofertada"
+        - "Honestidad de alcance: cargas write-shared de grano fino quedan FUERA de alcance sin RDMA"
+        - "Dictamen freedom-to-operate sin bloqueo (US-002)"
+    result:
+      decision: "GO (condicional)"
+      authorized_by: "Product Owner — 2026-06-28 (instruccion 've al sprint 3')"
+      basis: "Correctitud Ivy/MSI cross-host (-race verde en Linux real) + transporte afinado agnostico al medio funcionando (loopback p50 22us/p99 45us; cross-host funcional) + ADR-009."
+      open_condition: "El numero RNF-01 sobre Ethernet CABLEADO (slowdown<=5x, p99/p999/max, hit-rate>=99.2%) NO esta medido. Se confirma con US-003-T1 (cable). Si no se cumple -> re-evaluar. Ver pmo/07_meetings/sprint_02/retro_actions.json."
+  - sprint: 3
+    type: poc
+    sp_commitment: 13
+    goal: "PoC control-plane a 2 nodos: agente + exporter + transporte regularizados bajo spec ACCEPTED y llevados a DONE (cierra ACT-03/P4)."
+    items: [US-090, US-100, US-021]
+    note: "Primer sprint POST-GATE (Gate 0 = GO condicional). Stream AI control-plane de conditional_post_gate.phase_poc; el stream human_datapath (kernel: EPT hook, vCPU, etc.) avanza en paralelo (HUMAN). La viabilidad de latencia sigue condicionada al cable (ACT-S2-01)."
+    result:
+      status: "CERRADO 2026-06-29"
+      decision: "DONE — P8 cerrado por auditoria MoE (doc 22 + retro sprint_03)."
+      delivered: "13 SP comprometidos (US-090/100/021) + ~18 SP stretch (US-091, US-120 slice RBAC, US-110 consola) + lanzador run-poc.sh. Control-plane completo y endurecido; go test -race verde."
+  - sprint: 4
+    type: poc
+    sp_commitment: 15
+    goal: "PoC observabilidad/operabilidad + visualizacion: localidad (US-070), salud/drain de nodo (US-080) y consola topologia/heatmap (US-111) a DONE."
+    items: [US-070, US-080, US-111]
+    note: "Alcance AI-doable restante del control-plane/consola. ATENCION: el critical path del PRODUCTO (kernel datapath: US-010/030/050/051) es HUMANO y corre en paralelo; el numero del Gate 0 sigue pendiente del cable (ACT-S2-01). US-080 entrega la parte control-plane (salud + orquestacion de drain); el drain real de paginas/vCPU depende del datapath."
+
+# --- Plan condicional POST-GATE (no comprometido; se planifica si Gate 0 = go) ---
+conditional_post_gate:
+  phase_poc:
+    goal: "PoC funcional 2-4 nodos: C1, C2, C3 + independencia de planos (INV-1/2/3)."
+    candidate_items: [US-010, US-011, US-012, US-013, US-020, US-021, US-030, US-031, US-032, US-040, US-041, US-050, US-051, US-052, US-070, US-080, US-090, US-091, US-100, US-110, US-120]
+    streams:
+      human_datapath: [US-010, US-011, US-012, US-013, US-030, US-031, US-032, US-040, US-041, US-050, US-051]
+      ai_controlplane: [US-090, US-091, US-100, US-110, US-120, US-021, US-052, US-070, US-080]   # arranca POST-GATE, en paralelo con gates de revision humana
+  phase_1:
+    goal: "Rendimiento y disponibilidad: C4, C5, C6 (sub-pagina, FT predictiva, I/O)."
+    candidate_items: [US-014, US-015, US-016, US-022, US-033, US-042, US-060, US-061, US-062, US-081, US-101, US-102, US-111, US-121]
+  phase_2:
+    goal: "Escala y producto 8-16 nodos: ML, replicacion/checkpoint, hot add/remove (RNF-04)."
+    candidate_items: [US-071, US-082, US-083, US-112]

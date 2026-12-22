@@ -1,0 +1,46 @@
+{
+  "sprint": 2,
+  "date": "2026-06-28",
+  "status": "DONE (Gate 0: GO condicional)",
+  "summary": "Sprint 2 (Gate 0) abierto sobre WiFi y cerrado con decision de PO = GO CONDICIONAL. Entregado y verificado el alcance AI del spike: US-001-T1 (transporte TCP afinado y agnostico al medio, FR-003/FR-003a) y US-001-T7 (harness de latencia + tests). Correctitud Ivy/MSI cross-host verificada con -race en Linux real; baseline loopback p50=22us/p99=45us; cross-host funcional sobre tunel. El numero de viabilidad RNF-01 sobre CABLE queda como CONDICION ABIERTA (no alcanzable sin cablear ni con un 2o equipo en la red inalámbrica del laboratorio).",
+  "completed": [
+    "US-001-T1 (transporte afinado, impl + -race verde en Linux real)",
+    "US-001-T7 (harness cmd/dsm-latency + transport_test.go)"
+  ],
+  "in_progress_or_deferred": [
+    "US-001-T2/T5 (hook EPT + RMW en kernel, HUMAN) — track datapath de kernel, no AI",
+    "US-001-T6 (suite de coherencia cross-host) — base cubierta por tests del DSM con -race; ampliacion pendiente",
+    "RNF-01 sobre cable — DIFERIDO (US-003-T1 cableado / 2o equipo en la red inalámbrica del laboratorio)"
+  ],
+  "what_went_well": [
+    "Spec 001 realineada con ADR-009 y re-ACCEPTED antes de codificar (P4 respetado).",
+    "Transporte afinado agnostico al medio: mismo binario en WiFi/cable; -race verde en Linux real.",
+    "Descomposicion limpia de latencia: transporte ~22us vs medio ~ms (valida la tesis de ADR-009)."
+  ],
+  "what_to_improve": [
+    "Dependemos de hardware/red del lab (cable + 2o equipo en la WiFi) para el numero del gate.",
+    "Estabilidad de node1 (energia + red) sigue siendo un bloqueo recurrente."
+  ],
+  "gate0_decision": {
+    "decision": "GO (condicional)",
+    "authorized_by": "Product Owner (2026-06-28, decision explicita: 've al sprint 3')",
+    "evidence_for": [
+      "Correctitud Ivy/MSI cross-host verificada (-race verde, Linux real, incl. memoria coherente cross-host).",
+      "Transporte afinado agnostico al medio funcionando (loopback p50 22us/p99 45us; cross-host funcional sobre red real).",
+      "ADR-009: viabilidad por slowdown amortizado con alcance acotado a sharing grueso."
+    ],
+    "open_condition": "El numero de viabilidad RNF-01 sobre Ethernet CABLEADO (slowdown<=5x, p99/p999/max, hit-rate>=99.2%) NO esta medido. Se confirma en cuanto haya cable (US-003-T1). Si al medir NO se cumple -> re-evaluar (Tipo I / licenciar IP / redefinir cargas).",
+    "risk": "Avanzar a PoC con la viabilidad de latencia aun no confirmada empiricamente sobre el medio objetivo (riesgo R-05/R-12 del registro)."
+  },
+  "actions": [
+    {"id": "ACT-S2-01", "description": "Medir RNF-01 sobre cable en cuanto US-003-T1 este listo; confirmar o revertir el GO condicional", "assigned_to": "arquitecto datapath + PO", "status": "PENDING"},
+    {"id": "ACT-S2-02", "description": "Devolver un 2o equipo a la red inalámbrica del laboratorio (198.51.100.x) para el baseline WiFi-LAN cross-node", "assigned_to": "Infra (HUMAN)", "status": "PENDING"},
+    {"id": "ACT-S2-03", "description": "Regularizar bajo spec ACCEPTED el control-plane ya de-riskeado (US-090/100/021) en Sprint 3 -> cierra ACT-03/P4", "assigned_to": "PO + AI", "status": "IN_PROGRESS"}
+  ],
+  "metrics": {
+    "team_happiness": null,
+    "predictability": "Alcance AI del Gate 0 (T1+T7) entregado y verificado; gate cerrado por decision condicional, no por el numero de cable.",
+    "committed_vs_completed_sp": "13 comprometidos; T1+T7 (AI) DONE; T2/T5 (HUMAN kernel) y RNF-01 (cable) pendientes.",
+    "gate_decision": "go_conditional"
+  }
+}

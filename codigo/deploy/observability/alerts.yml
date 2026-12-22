@@ -1,0 +1,58 @@
+groups:
+  - name: ion_cluster
+    interval: 30s
+    rules:
+
+      # Nodo caído: el agente no responde (US-102)
+      - alert: IonNodeDown
+        expr: ion_control_plane_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nodo ION {{ $labels.node }} no responde"
+          description: "ion_control_plane_up=0 por mas de 30s. El nodo puede estar caido o el agente tiene un fallo."
+
+      # DSM thrashing: tasa de invalidaciones muy alta — posible false sharing o carga extrema (US-102)
+      - alert: IonDSMThrashing
+        expr: rate(ion_dsm_invalidations_total[1m]) > 1000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DSM thrashing en nodo {{ $labels.node }}"
+          description: "Tasa de invalidaciones DSM > 1000/s por 1 minuto en {{ $labels.node }}. Posible false sharing o patron de acceso patologico."
+
+      # Latencia de transporte alta: la media de Send supera 10ms (US-102)
+      - alert: IonTransportHighLatency
+        expr: >
+          (
+            rate(ion_transport_latency_ns_total[5m]) /
+            rate(ion_transport_latency_count[5m])
+          ) > 10000000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alta latencia de transporte en nodo {{ $labels.node }}"
+          description: "Latencia media de Send TCP > 10ms durante 2 minutos en {{ $labels.node }}. Revisar congestión de red o carga del nodo."
+
+      # Errores de transporte crecientes: sendErrors aumentando (US-102)
+      - alert: IonTransportErrors
+        expr: rate(ion_transport_retransmits_total[5m]) > 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Errores de transporte TCP en nodo {{ $labels.node }}"
+          description: "Tasa de errores/retransmisiones de transporte > 10/s en {{ $labels.node }}. Revisar conectividad de red entre nodos."
+
+      # Riesgo de fallo de nodo elevado (US-102, RF-17/25)
+      - alert: IonNodeHighFailureRisk
+        expr: ion_node_failure_risk > 0.7
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Riesgo de fallo elevado en nodo {{ $labels.node }}"
+          description: "ion_node_failure_risk={{ $value | humanize }} en {{ $labels.node }}. Considerar draining del nodo."

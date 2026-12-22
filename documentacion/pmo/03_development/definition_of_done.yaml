@@ -1,0 +1,18 @@
+# definition_of_done.yaml — una historia se marca DONE solo tras verificar TODO
+criteria:
+  - code_review_approved: true              # P8: revision humana (gate) obligatoria
+  - tests_written_before_code: true         # P3 Test-First
+  - unit_tests_passed_80_percent: true
+  - integration_tests_passed: true
+  - acceptance_criteria_verified: true      # Gherkin -> pruebas automatizadas
+  - documentation_updated: true
+  # --- Genoma de calidad ISO (constitution.md §3) ---
+  - iso9001_design_record_updated: true     # spec.md como registro de diseno revisado/aprobado
+  - iso25010_quality_attributes_measured: true   # metricas de calidad medidas vs success criteria
+  - iso27001_security_validation_passed: true    # cuando aplique (datapath/consola): cifrado/RBAC/logging
+  - iso42001_ai_governance_checked: true         # cuando aplique (features ML): sesgo/metricas/fallback
+  - spec_fidelity_verified: true            # P5: implementacion == spec.md (sin desviaciones no documentadas)
+# Gate adicional para subsistemas de bajo nivel (DSM/vCPU):
+low_level_gate:
+  - coherence_stress_passed: true           # litmus x86-TSO, criterio C3 (BLOQUEANTE)
+  - no_data_corruption: true

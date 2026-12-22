@@ -1,0 +1,120 @@
+{
+  "sprint": 1,
+  "type": "foundation",
+  "start_date": "2026-06-23",
+  "end_date": "2026-06-27",
+  "date_note": "Fechas reconciliadas (antes 2026-06-29..07-03, futuras e incoherentes con la retro de cierre fechada 2026-06-28). El trabajo de fundacion ocurrio fuera de un timebox formal (ver retro process_deviations); estas fechas reflejan la ventana real previa al cierre PARCIAL y a la retro (2026-06-28).",
+  "sprint_goal": "Fundacion lista para el Gate 0: laboratorio HW operativo, versiones pinneadas + estructura de repo, y dictamen freedom-to-operate.",
+  "capacity_sp": 13,
+  "committed_sp": 13,
+  "stories": [
+    {
+      "id": "US-004",
+      "title": "Fijación de versiones (kernel LTS/QEMU) y estructura del repo",
+      "epic": "E0 De-risk",
+      "user_story": "Como equipo quiero pinnear kernel/QEMU y la estructura del monorepo para un objetivo de build estable y reproducible (clean-room).",
+      "acceptance_criteria": [
+        "Dado que se elige un kernel LTS y QEMU objetivo, Cuando se crea codigo/tools/versions.env y el layout del repo, Entonces el CI compila los subsistemas contra esas versiones exactas."
+      ],
+      "priority": "MUST",
+      "story_points": 3,
+      "status": "DONE",
+      "dependencies": [],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": 1,
+      "technical_tasks": [
+        {
+          "id": "US-004-T1",
+          "desc": "Definir kernel LTS + QEMU objetivo en codigo/tools/versions.env",
+          "status": "DONE"
+        },
+        {
+          "id": "US-004-T2",
+          "desc": "Crear layout del monorepo (codigo/dataplane/control-plane/console/...)",
+          "status": "DONE"
+        },
+        {
+          "id": "US-004-T3",
+          "desc": "Configurar CI base (lint+build por subsistema)",
+          "status": "DONE"
+        }
+      ],
+      "status_note": "versions.env alineado, layout del repo y CI (build/test/race) operativos"
+    },
+    {
+      "id": "US-003",
+      "title": "Montaje del laboratorio (Ethernet convencional cableado, SIN NICs RDMA)",
+      "epic": "E0 De-risk",
+      "user_story": "Como SRE quiero un lab de 2+ nodos con VT-x/EPT conectados por Ethernet CABLEADO dedicado (red de gestion segregada) para ejecutar el spike y medir la latencia del Gate 0 sobre transporte real; el datapath usa TCP afinado sobre NICs convencionales (ADR-009), NO RDMA.",
+      "acceptance_criteria": [
+        "Dado que se descarta RDMA (ADR-009), Cuando se cablean los nodos a un switch Ethernet dedicado con la red de gestion segregada, Entonces el page-fetch de 4 KiB se mide SOBRE CABLE (no WiFi/VPN overlay) reportando p50/p99/p999/maximo."
+      ],
+      "priority": "MUST",
+      "story_points": 5,
+      "status": "IN_PROGRESS",
+      "dependencies": [],
+      "work_attribution": "AI_ASSIST",
+      "sprint_assigned": 1,
+      "technical_tasks": [
+        {
+          "id": "US-003-T1",
+          "desc": "Cablear 2+ nodos a un switch Ethernet dedicado + red de gestion segregada",
+          "status": "PENDING",
+          "attribution": "HUMAN"
+        },
+        {
+          "id": "US-003-T2",
+          "desc": "Tuning NIC/kernel (afinidad IRQ, RSS/XPS, coalescing off, MTU evaluado)",
+          "status": "PENDING",
+          "attribution": "AI_ASSIST"
+        },
+        {
+          "id": "US-003-T3",
+          "desc": "Medicion de BASELINE del transporte sobre el lab CABLEADO: p50/p99/p999/max del page-fetch 4 KiB. La IMPLEMENTACION del transporte TCP afinado (pool persistente + framing binario + NoDelay + sync.Pool) es la tarea canonica US-001-T1 (FR-003); aqui solo se ejecuta/instrumenta el baseline. Prerequisito: US-003-T1 (cable). NO se cuenta el SP del transporte dos veces: US-003 = foundation/lab, US-001 = spike Gate 0.",
+          "status": "PENDING",
+          "attribution": "AI"
+        },
+        {
+          "id": "US-003-T4",
+          "desc": "(Opcional) AF_XDP zero-copy si se mide techo de syscall sobre el TCP afinado",
+          "status": "PENDING",
+          "attribution": "AI"
+        }
+      ],
+      "status_note": "Revisada por ADR-009: Ethernet convencional CABLEADO en vez de NICs RDMA/InfiniBand. Bloqueo HUMANO: cablear + switch (US-003-T1). El resto (tuning + TCP afinado + medicion) es AI."
+    },
+    {
+      "id": "US-002",
+      "title": "Dictamen freedom-to-operate (US 10,853,119)",
+      "epic": "E0 De-risk",
+      "user_story": "Como organización quiero un dictamen legal de libertad de operación para mitigar el riesgo de patente antes de invertir en implementación.",
+      "acceptance_criteria": [
+        "Dado que se documenta el diseño clean-room, Cuando el área legal revisa las reivindicaciones de US 10,853,119, Entonces emite un dictamen (libre / licenciar / rediseñar) por escrito."
+      ],
+      "priority": "MUST",
+      "story_points": 2,
+      "status": "PENDING",
+      "dependencies": [],
+      "work_attribution": "HUMAN",
+      "sprint_assigned": 1,
+      "technical_tasks": [
+        {
+          "id": "US-002-T1",
+          "desc": "Recopilar reivindicaciones de US 10,853,119",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "US-002-T2",
+          "desc": "Documentar el diseno clean-room reivindicacion-por-reivindicacion",
+          "status": "BLOCKED"
+        },
+        {
+          "id": "US-002-T3",
+          "desc": "Obtener dictamen escrito del area legal",
+          "status": "BLOCKED"
+        }
+      ],
+      "status_note": "dictamen legal no emitido (HUMANO/legal)"
+    }
+  ]
+}
